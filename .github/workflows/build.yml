@@ -13,10 +13,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
+        run: cmake -B build -A x64 -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
 
       - name: Build
         run: cmake --build build --config Release --parallel --target OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone
@@ -38,9 +38,9 @@ jobs:
           path: outSIDer-Windows
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
         run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
