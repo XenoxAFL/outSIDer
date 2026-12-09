@@ -13,4 +13,3 @@
   3. The user picks the sound from a list ("voice 3, 47x, first at 0:16") with a preview button for each.
   4. Convert to a preset: sequencer steps (control byte + absolute/relative notes per tick), ADSR, pulse width, filter, hard restart, player speed.
   Limits: songs faster than 4x are not supported (8x is used only by a few Soeren Lund tunes, so it is not planned); instruments longer than 32 steps or spread over several voices only approximate; digi/volume tricks not transferable.
-- **Test bit ($08) in sequencer steps** (many players start notes with $09).
