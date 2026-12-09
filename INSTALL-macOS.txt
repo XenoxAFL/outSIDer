@@ -1,0 +1,21 @@
+outSIDer – SID synthesizer by Particular-Sound
+https://www.particular-sound.de
+
+INSTALLATION (macOS 12 or newer, Apple Silicon and Intel)
+
+AU (Logic, GarageBand):   copy "outSIDer.component" to ~/Library/Audio/Plug-Ins/Components/
+VST3 (Ableton, ...):      copy "outSIDer.vst3"      to ~/Library/Audio/Plug-Ins/VST3/
+CLAP (Bitwig, Reaper):    copy "outSIDer.clap"      to ~/Library/Audio/Plug-Ins/CLAP/
+Standalone:               copy "outSIDer.app" to Applications
+
+(In the Finder, press Cmd+Shift+G and type ~/Library/Audio/Plug-Ins to get there.)
+
+The plugin is not signed by Apple. After copying, open Terminal and run:
+
+  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/outSIDer.component ~/Library/Audio/Plug-Ins/VST3/outSIDer.vst3 ~/Library/Audio/Plug-Ins/CLAP/outSIDer.clap
+
+Then restart your DAW. outSIDer appears under "Particular-Sound".
+
+User presets are stored in ~/Library/Audio/Presets/Particular-Sound/outSIDer/
+
+outSIDer is free software under the GNU GPL v3.

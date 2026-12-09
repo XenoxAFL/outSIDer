@@ -1,0 +1,91 @@
+# outSIDer – SID Synthesizer
+
+**Idea and concept by Frank "Xenox" Neumann / [Particular-Sound](https://www.particular-sound.de)** · built with Claude
+
+A synthesizer plugin that emulates the Commodore 64 SID chip (6581 and 8580) cycle-exactly, using **reSIDfp**, the same engine that powers VICE and sidplayfp. At its heart is a **tracker-style waveform sequencer** for all three voices, so the classic C64 sounds are just a few clicks away.
+
+Formats: **AU** (Logic), **VST3** (Ableton and others), **CLAP**, **Standalone**.
+
+---
+
+## Building on macOS
+
+Requirements: Xcode (run it once after installing) and CMake (`brew install cmake`, or the CMake app from cmake.org).
+
+```bash
+cd outSIDer
+cmake -B ~/Builds/outSIDer -G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build ~/Builds/outSIDer --config Release
+```
+
+CMake downloads JUCE and the CLAP extensions on the first run, so you need an internet connection. Use a build folder outside iCloud-synced folders such as Documents or Desktop. For a universal binary (Apple Silicon and Intel), leave out `-DCMAKE_OSX_ARCHITECTURES=arm64`.
+
+When the build finishes, AU and VST3 are copied into `~/Library/Audio/Plug-Ins/` automatically. To install CLAP, copy it by hand:
+
+```bash
+mkdir -p ~/Library/Audio/Plug-Ins/CLAP
+cp -R ~/Builds/outSIDer/OutSIDer_artefacts/Release/CLAP/outSIDer.clap ~/Library/Audio/Plug-Ins/CLAP/
+```
+
+**Troubleshooting**
+
+- *CMake reports "No CMAKE_C_COMPILER could be found" or Xcode plug-in errors:* run `sudo xcodebuild -runFirstLaunch`, then delete the build folder and try again.
+- *`cmake: command not found` although the CMake app is installed:* run `echo 'export PATH="/Applications/CMake.app/Contents/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc`
+- *Logic doesn't show the plugin:* restart Logic, or validate it by hand with `auval -v aumu Otsd Ptsd`.
+- *macOS blocks the unsigned plugin:* `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/outSIDer.component`
+
+### Windows builds and release packages (GitHub Actions)
+
+The repository contains a workflow (`.github/workflows/build.yml`) that builds outSIDer on GitHub's own machines whenever you push to GitHub:
+
+- **Windows:** VST3, CLAP and Standalone (64 bit, built with Visual Studio)
+- **macOS:** AU, VST3, CLAP and Standalone as a universal binary (Apple Silicon and Intel)
+
+After a push, open the repository on GitHub → **Actions** → the latest run → **Artifacts**, and download `outSIDer-Windows` or `outSIDer-macOS`. Each package contains an installation guide (`INSTALL-Windows.txt` / `INSTALL-macOS.txt`) and can be passed on as it is.
+
+---
+
+## Quick guide
+
+**Top:** play mode (Poly / Mono / Arp), chip model, clock (PAL/NTSC), player speed (multispeed), hard restart and legato.
+
+**Middle:** the sound of the selected voice (envelope, pitch, pulse width, vibrato), the SID filter with its own envelope (attack, decay, sustain, release and a positive or negative amount), and global settings. Pick the voice with **1 / 2 / 3**, or just click into its sequence. Double-click any knob to reset it.
+
+**Bottom:** the waveform sequencer, three voices side by side, one row per step.
+
+| Column | How to use it |
+|---|---|
+| **#** | Click: the sequence ends here |
+| **L** | Click: set or remove the loop start |
+| **WAVE** | Click to choose a waveform; drag vertically or use the mouse wheel to step through them |
+| **NOTE** | Drag vertically or use the mouse wheel to set semitones; double-click resets |
+| **G** | Gate. Turning it off releases the note within the sequence. |
+| **R / S** | Ring modulation / hard sync by the source voice (voice 1 ← 3, 2 ← 1, 3 ← 2) |
+| **A** | Absolute note: fixed pitch regardless of the key played (for drums) |
+
+Dragging over several rows in the flag columns (G, R, S, A) paints them. **Length** and **Speed** in the column header respond to dragging or the mouse wheel. **···** opens templates (arps, sounds, drums) as well as copy, paste and clear.
+
+Resize the window from the bottom-right corner; the size is saved with your project.
+
+**Presets:** click the preset name to open the preset browser: categories on the left, All / Factory / User and search on top. A click loads a preset, a double-click loads it and closes the browser. To save your own sound, click the disk icon, enter a name, pick a category and press Save. Your presets show up in the browser with a USER tag (hover one to delete it), and the ‹ › buttons step through them too. They are stored as files in `~/Library/Audio/Presets/Particular-Sound/outSIDer/`, so you can back them up or share them with other outSIDer users. **Show folder** in the save dialog opens that folder.
+
+---
+
+## Project layout
+
+```
+source/engine/    sound engine without JUCE (player, sequencer, presets)
+source/plugin/    JUCE plugin: parameters, user interface, sequencer
+resources/        Montserrat (SIL OFL 1.1), Particular-Sound logo
+external/residfp  reSIDfp (libresidfp, GPL v2+), version in UPSTREAM_COMMIT
+tests/            render_presets: renders every preset to a WAV file
+```
+
+## Credits and license
+
+- reSIDfp: Dag Lem, Antti S. Lankila, Ken Händel, Leandro Nini (GPL v2+)
+- JUCE 8: Raw Material Software (AGPLv3)
+- clap-juce-extensions: Paul Walker and the free-audio team (MIT)
+- Montserrat: Julieta Ulanovsky and contributors (SIL Open Font License 1.1)
+
+outSIDer is released under the GPL v3 or later. The Particular-Sound logo is excluded from this license and remains the property of Particular-Sound.

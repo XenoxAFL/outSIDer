@@ -1,0 +1,124 @@
+// outSIDer – SID synthesizer
+// Copyright (C) 2026  Frank "Xenox" Neumann / Particular Sound
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "Patch.h"
+#include "Presets.h"
+#include "SidEngine.h"
+
+namespace ids
+{
+    // global
+    inline constexpr const char* mode        = "mode";
+    inline constexpr const char* link        = "link";
+    inline constexpr const char* legato      = "legato";
+    inline constexpr const char* arpSpeed    = "arpSpeed";
+    inline constexpr const char* chip        = "chip";
+    inline constexpr const char* clock       = "clock";
+    inline constexpr const char* tickMul     = "tickMul";
+    inline constexpr const char* filterChar  = "filterChar";
+    inline constexpr const char* cutoff      = "cutoff";
+    inline constexpr const char* resonance   = "resonance";
+    inline constexpr const char* lp          = "lp";
+    inline constexpr const char* bp          = "bp";
+    inline constexpr const char* hp          = "hp";
+    inline constexpr const char* fSweep      = "fSweep";
+    inline constexpr const char* volume      = "volume";
+    inline constexpr const char* hardRestart = "hardRestart";
+    inline constexpr const char* bendRange   = "bendRange";
+    inline constexpr const char* gain        = "gain";
+    inline constexpr const char* fEnvA       = "fEnvA";
+    inline constexpr const char* fEnvD       = "fEnvD";
+    inline constexpr const char* fEnvS       = "fEnvS";
+    inline constexpr const char* fEnvR       = "fEnvR";
+    inline constexpr const char* fEnvAmt     = "fEnvAmt";
+
+    // per voice – used as "v1_atk" etc.
+    inline const juce::StringArray voiceParams {
+        "on", "atk", "dec", "sus", "rel", "transpose", "detune", "filter",
+        "pwStart", "pwMode", "pwSpeed", "pwMin", "pwMax",
+        "vibDepth", "vibSpeed", "vibDelay", "glide", "seqSpeed" };
+
+    inline juce::String v (int voice, const char* name) { return "v" + juce::String (voice + 1) + "_" + name; }
+}
+
+class OutsiderProcessor final : public juce::AudioProcessor
+{
+public:
+    OutsiderProcessor();
+    ~OutsiderProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "outSIDer"; }
+    bool acceptsMidi() const override  { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 2.0; }
+
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentProgram; }
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // ---- used by the editor
+    juce::AudioProcessorValueTreeState apvts;
+    std::array<bk::Sequence, bk::kNumVoices> sequences;
+
+    int  stepOf (int voice) const  { return engine.currentStep (voice); }
+    bool gateOf (int voice) const  { return engine.voiceGate (voice); }
+
+    void loadPatch (const bk::Patch& p);          // sets all parameters (message thread)
+    bk::Patch currentPatch() const;               // reads all parameters
+
+    // ---- user presets
+    static juce::File userPresetFolder();
+    static juce::File userPresetFile (const juce::String& name);
+    juce::Array<juce::File> getUserPresets() const;
+    bool saveUserPreset (const juce::String& name, const juce::String& category);
+    bool deleteUserPreset (const juce::File&);
+    static juce::String readPresetCategory (const juce::File&);
+    juce::String currentCategory() const;
+    bool loadUserPreset (const juce::File&);
+    juce::String currentUserPreset;              // empty = a factory preset is active
+    std::atomic<int> presetListGeneration { 0 };
+
+    // incremented whenever sequences are replaced from outside the grid (preset / state load)
+    std::atomic<int> sequenceGeneration { 0 };
+
+    float uiScale = 0.85f;   // editor size, saved with the state
+
+    // MIDI from the on-screen keyboard
+    juce::MidiKeyboardState keyboardState;
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    juce::ValueTree createState();
+    bool applyState (juce::ValueTree);
+
+    bk::SidEngine engine;
+    int currentProgram = 0;
+    std::atomic<bool> resetRequested { false };
+
+    // cached raw parameter pointers
+    struct VoiceParams { std::array<std::atomic<float>*, 18> p {}; };
+    std::array<VoiceParams, bk::kNumVoices> vp;
+    std::atomic<float>* gp[23] {};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OutsiderProcessor)
+};

@@ -1,0 +1,29 @@
+outSIDer – SID synthesizer by Particular-Sound
+https://www.particular-sound.de
+
+INSTALLATION (Windows, 64 bit)
+
+VST3:
+  Copy the folder "outSIDer.vst3" to
+  C:\Program Files\Common Files\VST3\
+
+CLAP (Bitwig, Reaper, ...):
+  Copy "outSIDer.clap" to
+  C:\Program Files\Common Files\CLAP\
+  (create the CLAP folder if it does not exist)
+
+Standalone:
+  Start "outSIDer.exe" directly. Choose your audio and MIDI device
+  under "Options" in the top left corner.
+
+Then let your DAW rescan its plugins. outSIDer appears under the
+manufacturer "Particular-Sound".
+
+If Windows shows "Windows protected your PC" when starting the
+standalone version, click "More info" and then "Run anyway". The
+program is not signed with a commercial certificate.
+
+User presets are stored in
+  %APPDATA%\Particular-Sound\outSIDer\Presets
+
+outSIDer is free software under the GNU GPL v3.

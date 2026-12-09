@@ -1,0 +1,65 @@
+# Builds outSIDer for Windows (VST3, CLAP, Standalone) and macOS (AU, VST3, CLAP,
+# Standalone; universal binary for Apple Silicon and Intel).
+# The finished plugins appear as downloadable "artifacts" on the run's page
+# (GitHub → Actions → the run → section "Artifacts").
+
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "outSIDer-Windows"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item -Recurse "build/OutSIDer_artefacts/Release/VST3/outSIDer.vst3" $out
+          Copy-Item "build/OutSIDer_artefacts/Release/CLAP/outSIDer.clap" $out
+          Copy-Item "build/OutSIDer_artefacts/Release/Standalone/outSIDer.exe" $out
+          Copy-Item "INSTALL-Windows.txt" $out
+          Copy-Item "LICENSE" $out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outSIDer-Windows
+          path: outSIDer-Windows
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --target OutSIDer_AU OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone -- -quiet
+
+      - name: Package
+        run: |
+          out=outSIDer-macOS
+          mkdir -p "$out"
+          cp -R build/OutSIDer_artefacts/Release/AU/outSIDer.component "$out/"
+          cp -R build/OutSIDer_artefacts/Release/VST3/outSIDer.vst3 "$out/"
+          cp -R build/OutSIDer_artefacts/Release/CLAP/outSIDer.clap "$out/"
+          cp -R build/OutSIDer_artefacts/Release/Standalone/outSIDer.app "$out/"
+          cp INSTALL-macOS.txt LICENSE "$out/"
+          ditto -c -k --keepParent "$out" outSIDer-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outSIDer-macOS
+          path: outSIDer-macOS.zip

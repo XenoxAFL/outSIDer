@@ -1,0 +1,423 @@
+// outSIDer – SID synthesizer
+// Copyright (C) 2026  Frank "Xenox" Neumann / Particular Sound
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "PluginEditor.h"
+
+using namespace juce;
+
+namespace
+{
+    String U (const char* s) { return String (CharPointer_UTF8 (s)); }
+}
+
+// ===========================================================================
+// MainView
+// ===========================================================================
+
+MainView::MainView (OutsiderProcessor& p) : proc (p)
+{
+    auto& s = proc.apvts;
+    auto param = [&s] (const String& id) -> RangedAudioParameter& { return *s.getParameter (id); };
+
+    // ---------------------------------------------------------------- header
+    presetButton.onClick = [this] { browser.open(); };
+    browser.onSelect = [this] (int id) { selectPresetId (id); };
+    browser.onDelete = [this] (const PresetEntry& e)
+    {
+        proc.deleteUserPreset (e.file);
+        rebuildPresetList();
+    };
+    browser.showFolder = []
+    {
+        auto dir = OutsiderProcessor::userPresetFolder();
+        dir.createDirectory();
+        dir.startAsProcess();
+    };
+    prevPreset.setButtonText (U ("‹"));
+    nextPreset.setButtonText (U ("›"));
+    prevPreset.onClick = [this] { stepPreset (-1); };
+    nextPreset.onClick = [this] { stepPreset (+1); };
+    savePreset.onClick = [this] { saveOverlay.open (proc.currentUserPreset, proc.currentCategory()); };
+    addAndMakeVisible (savePreset);
+
+    saveOverlay.nameExists = [] (const String& n) { return OutsiderProcessor::userPresetFile (n).existsAsFile(); };
+    saveOverlay.save = [this] (const String& n, const String& c)
+    {
+        if (! proc.saveUserPreset (n, c)) return false;
+        rebuildPresetList();
+        return true;
+    };
+    saveOverlay.showFolder = []
+    {
+        auto dir = OutsiderProcessor::userPresetFolder();
+        dir.createDirectory();
+        dir.startAsProcess();
+    };
+    addChildComponent (saveOverlay);
+    rebuildPresetList();
+    addAndMakeVisible (presetButton);
+    addChildComponent (browser);
+    addAndMakeVisible (prevPreset);
+    addAndMakeVisible (nextPreset);
+
+    logo.onClick = [this] { credits.setVisible (true); credits.toFront (false); };
+    addAndMakeVisible (logo);
+
+    // ---------------------------------------------------------------- global strip
+    addAndMakeVisible (globalPanel);
+    modeSeg  = std::make_unique<ChoiceSegmented> (param (ids::mode));
+    chipSeg  = std::make_unique<ChoiceSegmented> (param (ids::chip));
+    clockSeg = std::make_unique<ChoiceSegmented> (param (ids::clock));
+    tickSeg  = std::make_unique<ChoiceSegmented> (param (ids::tickMul));
+    hrSeg    = std::make_unique<ChoiceSegmented> (param (ids::hardRestart));
+    modeSeg->setTooltip (U ("Poly: up to 3 notes · Mono: all voices play the same note (layers, sync, ring) · Arp: held chords are arpeggiated"));
+    chipSeg->setTooltip (U ("6581: gritty, distorted filter of the original breadbin · 8580: cleaner, C64C"));
+    clockSeg->setTooltip (U ("PAL 50 Hz (Europe) or NTSC 60 Hz – changes tick rate and tuning"));
+    tickSeg->setTooltip (U ("Multispeed: how often the player runs per frame"));
+    hrSeg->setTooltip (U ("Resets the envelope before every note · Short = snappy · Long = classic (1 frame)"));
+    for (auto* c : std::initializer_list<Component*> { modeSeg.get(), chipSeg.get(), clockSeg.get(), tickSeg.get(), hrSeg.get(),
+                                                       &modeCap, &chipCap, &clockCap, &tickCap, &hrCap, &legatoCap, &legatoSwitch })
+        addAndMakeVisible (c);
+    legatoAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (s, ids::legato, legatoSwitch);
+    legatoSwitch.setTooltip (U ("Mono: overlapping notes do not retrigger the envelope"));
+
+    // ---------------------------------------------------------------- voice panel
+    addAndMakeVisible (voicePanel);
+    voiceSel.onClick = [this] (int i) { selectVoice (i); };
+    voiceSel.setTooltip (U ("Which voice you are editing – or just click into its sequence"));
+    linkSwitch.setButtonText ("All like voice 1");
+    linkSwitch.setTooltip (U ("Voices 2 and 3 use the sound and sequence of voice 1 – ideal for poly chords"));
+    linkAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (s, ids::link, linkSwitch);
+    filterSwitch.setButtonText ("Through filter");
+    filterSwitch.setTooltip (U ("Route this voice through the SID filter"));
+    envCap.setText ("Envelope");  envCap.just = Justification::centredLeft;
+    pitchCap.setText ("Pitch");  pitchCap.just = Justification::centredLeft;
+    pulseCap.setText ("Pulse Width");   pulseCap.just = Justification::centredLeft;
+    vibCap.setText ("Vibrato");        vibCap.just = Justification::centredLeft;
+    for (auto* c : std::initializer_list<Component*> { &voiceCap, &voiceSel, &linkSwitch, &filterSwitch, &envCap, &pitchCap, &pulseCap, &vibCap,
+                                                       &atk, &dec, &sus, &rel, &transpose, &detune, &glide,
+                                                       &pwStart, &pwSpeed, &pwMin, &pwMax, &vibDepth, &vibSpeed, &vibDelay })
+        addAndMakeVisible (c);
+
+    // ---------------------------------------------------------------- filter / global
+    addAndMakeVisible (soundPanel);
+    filterModes = std::make_unique<BoolSegmented> (StringArray { "LP", "BP", "HP" },
+                      Array<RangedAudioParameter*> { &param (ids::lp), &param (ids::bp), &param (ids::hp) });
+    filterModes->setTooltip (U ("Filter type: lowpass, bandpass, highpass – combinable (LP+HP = notch)"));
+    addAndMakeVisible (outPanel);
+    filterEnvCap.setText ("Filter Envelope");
+    filterEnvCap.just = Justification::centredLeft;
+    for (auto* c : std::initializer_list<Component*> { &filterCap, &outCap, filterModes.get(), &cutoff, &resonance, &sweep, &character,
+                                                       &filterEnvCap, &fEnvA, &fEnvD, &fEnvS, &fEnvR, &fEnvAmt,
+                                                       &volume, &gain, &arpSpeed, &bend })
+        addAndMakeVisible (c);
+    fEnvA.attach (s, ids::fEnvA);
+    fEnvD.attach (s, ids::fEnvD);
+    fEnvS.attach (s, ids::fEnvS);
+    fEnvR.attach (s, ids::fEnvR);
+    fEnvAmt.attach (s, ids::fEnvAmt);
+    fEnvAmt.slider.setTooltip (U ("How far the envelope moves the cutoff – positive opens, negative closes the filter"));
+    cutoff.attach (s, ids::cutoff);
+    resonance.attach (s, ids::resonance);
+    sweep.attach (s, ids::fSweep);
+    character.attach (s, ids::filterChar);
+    volume.attach (s, ids::volume);
+    gain.attach (s, ids::gain);
+    arpSpeed.attach (s, ids::arpSpeed);
+    bend.attach (s, ids::bendRange);
+    sweep.slider.setTooltip (U ("Cutoff change per tick from the start of the note"));
+    character.slider.setTooltip (U ("Filter curve: every real 6581 sounds different (0 = dark, 1 = bright)"));
+    volume.slider.setTooltip (U ("SID master volume ($D418)"));
+
+    // ---------------------------------------------------------------- sequencer
+    addAndMakeVisible (seqPanel);
+    for (int v = 0; v < 3; ++v)
+    {
+        sequencers[v] = std::make_unique<VoiceSequencer> (proc, v);
+        sequencers[v]->onSelect = [this] (int i) { if (i != selectedVoice) selectVoice (i); };
+        sequencers[v]->onHint = [this] (const String& h) { hint.setText (h, dontSendNotification); };
+        addAndMakeVisible (*sequencers[v]);
+    }
+    hint.setFont (fonts::get (11.5f, fonts::Weight::Medium, 0.03f));
+    hint.setColour (Label::textColourId, colours::dim);
+    hint.setJustificationType (Justification::centredLeft);
+    addAndMakeVisible (hint);
+
+    addChildComponent (credits);
+    browser.toFront (false);
+    saveOverlay.toFront (false);
+
+    selectVoice (0);
+    startTimerHz (30);
+}
+
+MainView::~MainView() { stopTimer(); }
+
+bool MainView::isLinked() const { return proc.apvts.getRawParameterValue (ids::link)->load() > 0.5f; }
+int  MainView::editVoice() const { return isLinked() ? 0 : selectedVoice; }
+
+void MainView::selectVoice (int v)
+{
+    selectedVoice = v;
+    voiceSel.setSelected (v);
+    for (int i = 0; i < 3; ++i) sequencers[i]->setSelected (i == v);
+    bindVoiceControls();
+}
+
+void MainView::bindVoiceControls()
+{
+    const int v = editVoice();
+    voiceCap.setText (v == selectedVoice ? String ("Voice") : U ("Voice → like 1"));
+    if (v == boundVoice) return;
+    boundVoice = v;
+
+    auto& s = proc.apvts;
+    atk.attach (s, ids::v (v, "atk"));
+    dec.attach (s, ids::v (v, "dec"));
+    sus.attach (s, ids::v (v, "sus"));
+    rel.attach (s, ids::v (v, "rel"));
+    transpose.attach (s, ids::v (v, "transpose"));
+    detune.attach (s, ids::v (v, "detune"));
+    glide.attach (s, ids::v (v, "glide"));
+    pwStart.attach (s, ids::v (v, "pwStart"));
+    pwSpeed.attach (s, ids::v (v, "pwSpeed"));
+    pwMin.attach (s, ids::v (v, "pwMin"));
+    pwMax.attach (s, ids::v (v, "pwMax"));
+    vibDepth.attach (s, ids::v (v, "vibDepth"));
+    vibSpeed.attach (s, ids::v (v, "vibSpeed"));
+    vibDelay.attach (s, ids::v (v, "vibDelay"));
+
+    filterAtt.reset();
+    filterAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (s, ids::v (v, "filter"), filterSwitch);
+
+    pwModeSeg = std::make_unique<ChoiceSegmented> (*s.getParameter (ids::v (v, "pwMode")));
+    pwModeSeg->setTooltip (U ("Pulse width modulation: Static · Ping-Pong (back and forth between min and max) · Rising (sawtooth)"));
+    addAndMakeVisible (*pwModeSeg);
+    resized();
+}
+
+void MainView::rebuildPresetList()
+{
+    presetEntries.clear();
+    const auto& presets = bk::factoryPresets();
+    for (int i = 0; i < (int) presets.size(); ++i)
+        presetEntries.push_back ({ i + 1, U (presets[(size_t) i].name.c_str()), U (presets[(size_t) i].category.c_str()), false, {} });
+
+    userFiles = proc.getUserPresets();
+    for (int i = 0; i < userFiles.size(); ++i)
+        presetEntries.push_back ({ userIdBase + 1 + i, userFiles[i].getFileNameWithoutExtension(),
+                                   OutsiderProcessor::readPresetCategory (userFiles[i]), true, userFiles[i] });
+
+    browser.setEntries (presetEntries, currentPresetId());
+    seenPresetList = proc.presetListGeneration.load();
+    seenPresetId = -1;   // force a refresh in the timer
+}
+
+int MainView::currentPresetId() const
+{
+    if (proc.currentUserPreset.isNotEmpty())
+    {
+        for (int i = 0; i < userFiles.size(); ++i)
+            if (userFiles[i].getFileNameWithoutExtension() == proc.currentUserPreset)
+                return userIdBase + 1 + i;
+        return 0;   // user preset that is no longer in the folder
+    }
+    return proc.getCurrentProgram() + 1;
+}
+
+void MainView::selectPresetId (int id)
+{
+    if (id > userIdBase)
+    {
+        const int i = id - userIdBase - 1;
+        if (isPositiveAndBelow (i, userFiles.size()))
+            proc.loadUserPreset (userFiles[i]);
+    }
+    else if (id > 0)
+        proc.setCurrentProgram (id - 1);
+}
+
+void MainView::stepPreset (int delta)
+{
+    Array<int> order;
+    for (int i = 0; i < (int) bk::factoryPresets().size(); ++i) order.add (i + 1);
+    for (int i = 0; i < userFiles.size(); ++i) order.add (userIdBase + 1 + i);
+
+    int pos = order.indexOf (currentPresetId());
+    pos = pos < 0 ? 0 : jlimit (0, order.size() - 1, pos + delta);
+    selectPresetId (order[pos]);
+}
+
+void MainView::timerCallback()
+{
+    const bool linked = isLinked();
+    if (linked != seenLink)
+    {
+        seenLink = linked;
+        sequencers[1]->setLinked (linked);
+        sequencers[2]->setLinked (linked);
+        bindVoiceControls();
+    }
+
+    for (int v = 0; v < 3; ++v)
+    {
+        // linked voices show their playhead on voice 1's sequence
+        int src = v;
+        if (linked && v == 0)
+            for (int k = 0; k < 3; ++k) if (proc.gateOf (k)) { src = k; break; }
+        sequencers[v]->setPlayhead (proc.stepOf (src), proc.gateOf (src));
+    }
+
+    if (proc.sequenceGeneration.load() != seenGeneration)
+    {
+        seenGeneration = proc.sequenceGeneration.load();
+        for (auto& sq : sequencers) sq->refresh();
+    }
+    if (proc.presetListGeneration.load() != seenPresetList)
+        rebuildPresetList();
+    if (const int id = currentPresetId(); id != seenPresetId)
+    {
+        seenPresetId = id;
+        String name = proc.currentUserPreset, cat = "User";
+        for (const auto& e : presetEntries)
+            if (e.id == id) { name = e.name; cat = e.category; }
+        presetButton.setPreset (name, cat);
+        browser.setCurrent (id);
+    }
+}
+
+void MainView::paint (Graphics& g)
+{
+    using namespace colours;
+    g.fillAll (bg);
+
+    drawProductName (g, { 42.0f, 22.0f, 360.0f, 38.0f }, 30.0f, Justification::centredLeft);
+    g.setFont (fonts::get (10.0f, fonts::Weight::SemiBold, 0.22f));
+    g.setColour (faint.brighter (0.25f));
+    g.drawText (U ("SID 6581 · 8580 SYNTHESIZER"), 46, 58, 360, 16, Justification::centredLeft, false);
+}
+
+void MainView::resized()
+{
+    // ---- header
+    prevPreset.setBounds (408, 32, 34, 34);
+    presetButton.setBounds (448, 32, 264, 34);
+    nextPreset.setBounds (718, 32, 34, 34);
+    savePreset.setBounds (764, 32, 34, 34);
+    logo.setBounds (designW - 40 - 238, 22, 238, 50);
+
+    // ---- global strip
+    globalPanel.setBounds (24, 94, designW - 48, 88);
+    {
+        struct G { Component* cap; Component* ctl; int w; };
+        G groups[] = { { &modeCap, modeSeg.get(), 230 }, { &chipCap, chipSeg.get(), 150 }, { &clockCap, clockSeg.get(), 150 },
+                       { &tickCap, tickSeg.get(), 210 }, { &hrCap, hrSeg.get(), 220 }, { &legatoCap, &legatoSwitch, 70 } };
+        int total = 0;
+        for (auto& gr : groups) total += gr.w;
+        const int gap = (globalPanel.getWidth() - 40 - total) / 5;
+        int x = globalPanel.getX() + 20;
+        for (auto& gr : groups)
+        {
+            gr.cap->setBounds (x, globalPanel.getY() + 14, gr.w, 16);
+            if (gr.ctl == &legatoSwitch) gr.ctl->setBounds (x + gr.w / 2 - 22, globalPanel.getY() + 40, 46, 32);
+            else                         gr.ctl->setBounds (x, globalPanel.getY() + 40, gr.w, 34);
+            x += gr.w + gap;
+        }
+    }
+
+    // ---- voice panel
+    const int py = 194, ph = 298;
+    voicePanel.setBounds (24, py, 580, ph);
+    const int vx = voicePanel.getX();
+    voiceCap.setBounds (vx + 22, py + 16, 56, 30);
+    voiceSel.setBounds (vx + 84, py + 14, 120, 32);
+    linkSwitch.setBounds (vx + 222, py + 16, 180, 28);
+    filterSwitch.setBounds (vx + 410, py + 16, 160, 28);
+
+    static constexpr int kw = 70, ks = 72;
+    auto knobRow = [] (std::initializer_list<Knob*> knobs, int x, int y)
+    {
+        for (auto* k : knobs) { k->setBounds (x, y, kw, 86); x += ks; }
+    };
+    const int groupB = vx + 18 + 4 * ks + 22;
+    envCap.setBounds (vx + 22, py + 62, 200, 16);
+    pitchCap.setBounds (groupB + 4, py + 62, 200, 16);
+    knobRow ({ &atk, &dec, &sus, &rel }, vx + 18, py + 82);
+    knobRow ({ &transpose, &detune, &glide }, groupB, py + 82);
+
+    pulseCap.setBounds (vx + 22, py + 182, 120, 16);
+    if (pwModeSeg) pwModeSeg->setBounds (vx + 116, py + 176, 206, 28);
+    vibCap.setBounds (groupB + 4, py + 182, 200, 16);
+    knobRow ({ &pwStart, &pwSpeed, &pwMin, &pwMax }, vx + 18, py + 204);
+    knobRow ({ &vibDepth, &vibSpeed, &vibDelay }, groupB, py + 204);
+
+    // ---- filter
+    soundPanel.setBounds (voicePanel.getRight() + 8, py, 5 * ks + 28, ph);
+    const int sx = soundPanel.getX();
+    filterCap.setBounds (sx + 22, py + 16, 80, 30);
+    filterModes->setBounds (sx + soundPanel.getWidth() - 20 - 180, py + 14, 180, 32);
+    knobRow ({ &cutoff, &resonance, &sweep, &character }, sx + 14, py + 82);
+    filterEnvCap.setBounds (sx + 18, py + 182, 200, 16);
+    knobRow ({ &fEnvA, &fEnvD, &fEnvS, &fEnvR, &fEnvAmt }, sx + 14, py + 204);
+
+    // ---- global
+    outPanel.setBounds (soundPanel.getRight() + 8, py, designW - 24 - (soundPanel.getRight() + 8), ph);
+    const int ox = outPanel.getX() + (outPanel.getWidth() - 2 * ks) / 2;
+    outCap.setBounds (outPanel.getX() + 22, py + 16, 120, 30);
+    knobRow ({ &volume, &gain }, ox, py + 82);
+    knobRow ({ &arpSpeed, &bend }, ox, py + 204);
+
+    // ---- sequencer
+    seqPanel.setBounds (24, py + ph + 8, designW - 48, designH - (py + ph + 8) - 18);
+    auto inner = seqPanel.getBounds().reduced (20, 16);
+    hint.setBounds (inner.removeFromBottom (20));
+    inner.removeFromBottom (6);
+    const int gap = 22;
+    const int w = (inner.getWidth() - 2 * gap) / 3;
+    for (int v = 0; v < 3; ++v)
+        sequencers[v]->setBounds (inner.getX() + v * (w + gap), inner.getY(), w, inner.getHeight());
+
+    credits.setBounds (getLocalBounds());
+    saveOverlay.setBounds (getLocalBounds());
+    browser.setBounds (getLocalBounds());
+}
+
+// ===========================================================================
+// Editor: scales the MainView
+// ===========================================================================
+
+OutsiderEditor::OutsiderEditor (OutsiderProcessor& p)
+    : AudioProcessorEditor (&p), proc (p), view (p)
+{
+    addAndMakeVisible (view);
+    setLookAndFeel (&lnf);
+    tooltips.setLookAndFeel (&lnf);
+
+    constrainer.setFixedAspectRatio ((double) MainView::designW / MainView::designH);
+    constrainer.setSizeLimits (MainView::designW / 2, MainView::designH / 2, MainView::designW * 3 / 2, MainView::designH * 3 / 2);
+    setConstrainer (&constrainer);
+    setResizable (true, true);
+
+    const float scale = jlimit (0.5f, 1.5f, proc.uiScale);
+    setSize (roundToInt (MainView::designW * scale), roundToInt (MainView::designH * scale));
+}
+
+OutsiderEditor::~OutsiderEditor()
+{
+    tooltips.setLookAndFeel (nullptr);
+    setLookAndFeel (nullptr);
+}
+
+void OutsiderEditor::paint (Graphics& g)
+{
+    g.fillAll (colours::bg);
+}
+
+void OutsiderEditor::resized()
+{
+    const float scale = (float) getWidth() / (float) MainView::designW;
+    proc.uiScale = scale;
+    view.setBounds (0, 0, MainView::designW, MainView::designH);
+    view.setTransform (AffineTransform::scale (scale));
+}

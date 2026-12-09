@@ -1,0 +1,618 @@
+// outSIDer – SID synthesizer
+// Copyright (C) 2026  Frank "Xenox" Neumann / Particular Sound
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "VoiceSequencer.h"
+
+using namespace juce;
+
+bk::SeqData VoiceSequencer::clipboard;
+bool VoiceSequencer::clipboardValid = false;
+
+namespace
+{
+    String U (const char* s) { return String (CharPointer_UTF8 (s)); }
+
+    String noteName (int n)
+    {
+        static const char* names[] = { "C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-" };
+        n = jlimit (0, 127, n);
+        return String (names[n % 12]) + String (n / 12 - 1);
+    }
+
+    const char* srcName (int voice) { static const char* s[] = { "3", "1", "2" }; return s[jlimit (0, 2, voice)]; }
+}
+
+VoiceSequencer::VoiceSequencer (OutsiderProcessor& p, int v) : proc (p), voice (v)
+{
+    onAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, ids::v (v, "on"), onSwitch);
+    onSwitch.setTooltip ("Voice " + String (v + 1) + " on/off");
+    addAndMakeVisible (onSwitch);
+
+    lengthBox.getValue = [this] { return seq().length.load(); };
+    lengthBox.setValue = [this] (int n)
+    {
+        seq().length = n;
+        if (seq().loop.load() >= n) seq().loop = n - 1;
+        changed();
+    };
+    lengthBox.setTooltip (U ("Number of steps – drag or use the mouse wheel"));
+    addAndMakeVisible (lengthBox);
+
+    loopSwitch.setTooltip (U ("Off: the last step holds (drums). On: repeat from the loop point"));
+    loopSwitch.onClick = [this]
+    {
+        seq().loop = loopSwitch.getToggleState() ? 0 : -1;
+        changed();
+    };
+    addAndMakeVisible (loopSwitch);
+
+    speedBox.bindParameter (*proc.apvts.getParameter (ids::v (v, "seqSpeed")));
+    speedBox.setTooltip (U ("Ticks per step (1 tick = 1/50 s on PAL)"));
+    addAndMakeVisible (speedBox);
+
+    menuButton.setButtonText (U ("···"));
+    menuButton.setTooltip (U ("Templates, copy, paste, clear"));
+    menuButton.onClick = [this] { showMenu(); };
+    addAndMakeVisible (menuButton);
+
+    refresh();
+}
+
+void VoiceSequencer::setSelected (bool s)       { if (s != selected) { selected = s; repaint(); } }
+
+void VoiceSequencer::setLinked (bool l)
+{
+    if (l == linked) return;
+    linked = l;
+    for (Component* c : { (Component*) &lengthBox, (Component*) &loopSwitch, (Component*) &speedBox, (Component*) &menuButton })
+        c->setEnabled (! linked);
+    repaint();
+}
+
+void VoiceSequencer::setPlayhead (int step, bool active)
+{
+    if (step == playStep && active == playActive) return;
+    playStep = step;
+    playActive = active;
+    repaint();
+}
+
+void VoiceSequencer::refresh()
+{
+    loopSwitch.setToggleState (seq().loop.load() >= 0, dontSendNotification);
+    lengthBox.repaint();
+    repaint();
+}
+
+void VoiceSequencer::changed()
+{
+    refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Geometry
+// ---------------------------------------------------------------------------
+
+void VoiceSequencer::resized()
+{
+    auto r = getLocalBounds();
+    auto top = r.removeFromTop (28);
+    onSwitch.setBounds (top.removeFromRight (44).withSizeKeepingCentre (44, 24));
+
+    auto row2 = getLocalBounds().withTop (36).withHeight (28);
+    const int gap = 6;
+    menuButton.setBounds (row2.removeFromRight (40));
+    row2.removeFromRight (gap);
+    const int w = (row2.getWidth() - 2 * gap) / 3;
+    lengthBox.setBounds (row2.removeFromLeft (w));
+    row2.removeFromLeft (gap);
+    loopSwitch.setBounds (row2.removeFromLeft (w).reduced (8, 2));
+    row2.removeFromLeft (gap);
+    speedBox.setBounds (row2);
+}
+
+Rectangle<int> VoiceSequencer::gridArea() const
+{
+    return getLocalBounds().withTrimmedTop (headerH);
+}
+
+Rectangle<int> VoiceSequencer::colBounds (Col c) const
+{
+    const auto g = gridArea();
+    const int W = g.getWidth();
+    const int num = 34, loop = 20, wave = 76, note = 76;
+    const int flagsW = W - (num + loop + wave + note + 12);
+    const int fw = flagsW / 4;
+    int x[] = { 0, num, num + loop + 4, num + loop + wave + 8, num + loop + wave + note + 12, 0, 0, 0, W };
+    x[5] = x[4] + fw; x[6] = x[5] + fw; x[7] = x[6] + fw;
+    const int i = (int) c;
+    const int w = (c == ColWave ? wave : c == ColNote ? note : c == ColLoop ? loop : c == ColNum ? num : (c == ColAbs ? W - x[7] : fw));
+    return { g.getX() + x[i], g.getY(), w, g.getHeight() };
+}
+
+int VoiceSequencer::visibleRows() const
+{
+    return jmax (1, (gridArea().getHeight() - colHeadH) / rowH);
+}
+
+int VoiceSequencer::rowAt (int y) const
+{
+    const int top = gridArea().getY() + colHeadH;
+    if (y < top) return -1;
+    const int r = (y - top) / rowH;
+    if (r >= visibleRows()) return -1;
+    const int row = firstRow + r;
+    return row < bk::kMaxSteps ? row : -1;
+}
+
+VoiceSequencer::Col VoiceSequencer::colAt (int x) const
+{
+    for (int c = ColNum; c <= ColAbs; ++c)
+    {
+        const auto b = colBounds ((Col) c);
+        if (x >= b.getX() && x < b.getRight()) return (Col) c;
+    }
+    return ColNone;
+}
+
+// ---------------------------------------------------------------------------
+// Painting
+// ---------------------------------------------------------------------------
+
+void VoiceSequencer::paint (Graphics& g)
+{
+    using namespace colours;
+
+    // ---- title
+    g.setFont (fonts::get (13.0f, fonts::Weight::Bold, 0.16f));
+    g.setColour (selected ? accent : text);
+    g.drawText ("VOICE " + String (voice + 1), 2, 0, 200, 28, Justification::centredLeft, false);
+    if (selected)
+    {
+        g.setColour (accent);
+        g.fillRoundedRectangle (2.0f, 25.0f, 28.0f, 2.0f, 1.0f);
+    }
+
+    const auto ga = gridArea();
+    g.setColour (well);
+    g.fillRoundedRectangle (ga.toFloat(), 8.0f);
+
+    if (linked)
+    {
+        g.setFont (fonts::caption());
+        g.setColour (dim);
+        g.drawText (U ("USES SEQUENCE AND SOUND OF VOICE 1"), ga, Justification::centred, false);
+        return;
+    }
+
+    // ---- column captions
+    const char* heads[] = { "#", "L", "WAVE", "NOTE", "G", "R", "S", "A" };
+    g.setFont (fonts::get (10.0f, fonts::Weight::SemiBold, 0.12f));
+    g.setColour (faint.brighter (0.3f));
+    for (int c = ColNum; c <= ColAbs; ++c)
+    {
+        auto b = colBounds ((Col) c).withHeight (colHeadH).withY (ga.getY() + 2);
+        String h = heads[c];
+        if (c == ColRing) h = String ("R") + srcName (voice);
+        if (c == ColSync) h = String ("S") + srcName (voice);
+        g.drawText (h, b, Justification::centred, false);
+    }
+
+    const int len  = jlimit (1, bk::kMaxSteps, seq().length.load());
+    const int loop = seq().loop.load();
+    const int rows = visibleRows();
+    const int top  = ga.getY() + colHeadH;
+    const auto& choices = bk::waveChoices();
+
+    Graphics::ScopedSaveState save (g);
+    g.reduceClipRegion (ga.withTrimmedTop (colHeadH));
+
+    for (int r = 0; r < rows; ++r)
+    {
+        const int row = firstRow + r;
+        if (row >= bk::kMaxSteps) break;
+        const auto st = seq().get (row);
+        const bool inSeq = row < len;
+        auto rr = Rectangle<int> (ga.getX(), top + r * rowH, ga.getWidth(), rowH);
+
+        // background
+        if ((row / 4) % 2 == 1) { g.setColour (wellAlt); g.fillRect (rr); }
+        if (row == hoverRow) { g.setColour (Colours::white.withAlpha (0.035f)); g.fillRect (rr); }
+        if (playActive && row == playStep)
+        {
+            g.setColour (accent.withAlpha (0.20f));
+            g.fillRect (rr);
+            g.setColour (accent);
+            g.fillRect (rr.getX(), rr.getY(), 3, rr.getHeight());
+        }
+
+        const Colour tc = inSeq ? text : faint;
+
+        // #
+        g.setFont (fonts::get (11.0f, fonts::Weight::Medium, 0.04f));
+        g.setColour (inSeq ? dim : faint);
+        g.drawText (String (row + 1).paddedLeft ('0', 2), colBounds (ColNum).withY (rr.getY()).withHeight (rowH), Justification::centred, false);
+
+        // loop column: a line from the loop start down to the last step
+        if (inSeq && loop >= 0 && row >= loop)
+        {
+            auto lb = colBounds (ColLoop).withY (rr.getY()).withHeight (rowH).toFloat();
+            const float lx = lb.getCentreX();
+            const float y0 = row == loop ? lb.getCentreY() : lb.getY();
+            const float y1 = row == len - 1 ? lb.getCentreY() : lb.getBottom();
+            g.setColour (accent.withAlpha (0.7f));
+            g.fillRect (lx - 1.0f, y0, 2.0f, jmax (0.0f, y1 - y0));
+            if (row == loop)
+            {
+                Path arrow;
+                arrow.addTriangle (lx - 4.0f, y0 - 4.0f, lx - 4.0f, y0 + 4.0f, lx + 3.0f, y0);
+                g.setColour (accent);
+                g.fillPath (arrow);
+            }
+        }
+
+        // wave
+        {
+            const int ci = bk::waveChoiceIndex (st.wave);
+            g.setFont (fonts::get (11.5f, fonts::Weight::SemiBold, 0.08f));
+            g.setColour (ci == 0 ? faint : tc);
+            g.drawText (ci == 0 ? String ("---") : String (choices[(size_t) ci].shortName),
+                        colBounds (ColWave).withY (rr.getY()).withHeight (rowH), Justification::centred, false);
+        }
+
+        // note
+        {
+            String t;
+            Colour c = tc;
+            if (st.absNote) { t = noteName (st.note); if (inSeq) c = accent; }
+            else if (st.note == 0) { t = "0"; if (inSeq) c = dim; }
+            else t = (st.note > 0 ? "+" : "") + String (st.note);
+            g.setFont (fonts::get (11.5f, fonts::Weight::SemiBold, 0.06f));
+            g.setColour (c);
+            g.drawText (t, colBounds (ColNote).withY (rr.getY()).withHeight (rowH), Justification::centred, false);
+        }
+
+        // flags
+        const bool flagOn[] = { st.gate, st.ring, st.sync, st.absNote };
+        for (int f = 0; f < 4; ++f)
+        {
+            auto cb = colBounds ((Col) (ColGate + f)).withY (rr.getY()).withHeight (rowH).toFloat();
+            auto dot = Rectangle<float> (9.0f, 9.0f).withCentre (cb.getCentre());
+            Colour c = flagOn[f] ? (f == 0 ? Colour (0xffb5b5b5) : accent) : track;
+            g.setColour (inSeq ? c : c.withMultipliedAlpha (0.35f));
+            g.fillRoundedRectangle (dot, 2.0f);
+        }
+
+        // end of sequence
+        if (row == len - 1)
+        {
+            g.setColour (accent.withAlpha (0.55f));
+            g.fillRect (rr.getX() + 4, rr.getBottom() - 1, rr.getWidth() - 8, 1);
+        }
+    }
+
+    // scroll indicator
+    if (rows < bk::kMaxSteps)
+    {
+        const auto body = ga.withTrimmedTop (colHeadH).reduced (0, 4);
+        const float h = body.getHeight() * (float) rows / (float) bk::kMaxSteps;
+        const float y = body.getY() + body.getHeight() * (float) firstRow / (float) bk::kMaxSteps;
+        g.setColour (Colours::white.withAlpha (0.12f));
+        g.fillRoundedRectangle ((float) body.getRight() - 4.0f, y, 2.5f, h, 1.0f);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Editing
+// ---------------------------------------------------------------------------
+
+void VoiceSequencer::ensureLength (int row)
+{
+    if (row >= seq().length.load()) seq().length = row + 1;
+}
+
+void VoiceSequencer::mouseDown (const MouseEvent& e)
+{
+    if (onSelect) onSelect (voice);
+    if (linked) return;
+
+    dragCol = ColNone;
+    dragMoved = false;
+    const int row = rowAt (e.y);
+    if (row < 0) return;
+    const Col col = colAt (e.x);
+    dragCol = col;
+    dragRow = row;
+    lastPaintRow = row;
+    auto st = seq().get (row);
+
+    switch (col)
+    {
+        case ColNum:
+            seq().length = row + 1;
+            if (seq().loop.load() > row) seq().loop = row;
+            changed();
+            break;
+        case ColLoop:
+            if (seq().loop.load() == row) seq().loop = -1;
+            else { seq().loop = row; ensureLength (row); }
+            changed();
+            break;
+        case ColWave:
+            if (e.mods.isPopupMenu()) { showWaveMenu (row); dragCol = ColNone; return; }
+            dragStartValue = bk::waveChoiceIndex (st.wave);
+            break;
+        case ColNote:
+            dragStartValue = st.note;
+            break;
+        case ColGate: case ColRing: case ColSync: case ColAbs:
+        {
+            const bool cur = col == ColGate ? st.gate : col == ColRing ? st.ring : col == ColSync ? st.sync : st.absNote;
+            paintValue = ! cur;
+            mouseDrag (e);
+            break;
+        }
+        case ColNone: break;
+    }
+}
+
+void VoiceSequencer::mouseDrag (const MouseEvent& e)
+{
+    if (linked || dragCol == ColNone) return;
+    const int dy = e.getDistanceFromDragStartY();
+    if (std::abs (dy) > 3) dragMoved = true;
+
+    switch (dragCol)
+    {
+        case ColNum:
+        {
+            const int row = rowAt (jlimit (gridArea().getY() + colHeadH, getHeight() - 1, e.y));
+            if (row >= 0) { seq().length = row + 1; if (seq().loop.load() > row) seq().loop = row; changed(); }
+            break;
+        }
+        case ColWave:
+        {
+            if (! dragMoved) return;
+            const int n = (int) bk::waveChoices().size();
+            const int ci = jlimit (0, n - 1, dragStartValue - dy / 10);
+            auto st = seq().get (dragRow);
+            st.wave = bk::waveChoices()[(size_t) ci].bits;
+            seq().set (dragRow, st);
+            ensureLength (dragRow);
+            changed();
+            break;
+        }
+        case ColNote:
+        {
+            if (! dragMoved) return;
+            auto st = seq().get (dragRow);
+            const int v = dragStartValue - dy / 6;
+            st.note = (int8_t) (st.absNote ? jlimit (0, 127, v) : jlimit (-48, 48, v));
+            seq().set (dragRow, st);
+            ensureLength (dragRow);
+            changed();
+            break;
+        }
+        case ColGate: case ColRing: case ColSync: case ColAbs:
+        {
+            const int row = rowAt (jlimit (gridArea().getY() + colHeadH, getHeight() - 1, e.y));
+            if (row < 0) return;
+            for (int k = jmin (row, lastPaintRow); k <= jmax (row, lastPaintRow); ++k)
+            {
+                auto st = seq().get (k);
+                switch (dragCol)
+                {
+                    case ColGate: st.gate = paintValue; break;
+                    case ColRing:
+                        st.ring = paintValue;
+                        if (paintValue && (st.wave & bk::WaveTri) == 0) st.wave = bk::WaveTri;   // ring needs triangle
+                        break;
+                    case ColSync: st.sync = paintValue; break;
+                    case ColAbs:
+                        if (st.absNote != paintValue)
+                            st.note = (int8_t) (paintValue ? jlimit (0, 127, 60 + st.note) : jlimit (-48, 48, st.note - 60));
+                        st.absNote = paintValue;
+                        break;
+                    case ColNum: case ColLoop: case ColWave: case ColNote: case ColNone: break;
+                }
+                seq().set (k, st);
+            }
+            lastPaintRow = row;
+            changed();
+            break;
+        }
+        case ColLoop: case ColNone: break;
+    }
+}
+
+void VoiceSequencer::mouseUp (const MouseEvent& e)
+{
+    if (! linked && dragCol == ColWave && ! dragMoved && ! e.mods.isPopupMenu())
+        showWaveMenu (dragRow);
+    dragCol = ColNone;
+}
+
+void VoiceSequencer::mouseDoubleClick (const MouseEvent& e)
+{
+    if (linked) return;
+    const int row = rowAt (e.y);
+    if (row < 0 || colAt (e.x) != ColNote) return;
+    auto st = seq().get (row);
+    st.note = (int8_t) (st.absNote ? 60 : 0);
+    seq().set (row, st);
+    changed();
+}
+
+void VoiceSequencer::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
+{
+    if (linked) return;
+    const int dir = (w.deltaY + w.deltaX) > 0 ? 1 : -1;
+    const int row = rowAt (e.y);
+    const Col col = colAt (e.x);
+
+    if (row >= 0 && (col == ColWave || col == ColNote))
+    {
+        auto st = seq().get (row);
+        if (col == ColWave)
+        {
+            const int n = (int) bk::waveChoices().size();
+            st.wave = bk::waveChoices()[(size_t) ((bk::waveChoiceIndex (st.wave) - dir + n) % n)].bits;
+        }
+        else
+            st.note = (int8_t) (st.absNote ? jlimit (0, 127, st.note + dir) : jlimit (-48, 48, st.note + dir));
+        seq().set (row, st);
+        ensureLength (row);
+        changed();
+        return;
+    }
+
+    firstRow = jlimit (0, jmax (0, bk::kMaxSteps - visibleRows()), firstRow - dir * 2);
+    repaint();
+}
+
+void VoiceSequencer::mouseMove (const MouseEvent& e)
+{
+    const int row = rowAt (e.y);
+    const Col col = row >= 0 ? colAt (e.x) : ColNone;
+    if (row != hoverRow || col != hoverCol)
+    {
+        hoverRow = row;
+        hoverCol = col;
+        repaint();
+        static const char* hints[] = {
+            "Click: sequence ends here",
+            "Click: set / remove the loop start",
+            "Click: choose waveform · drag vertically or mouse wheel: step through",
+            "Drag vertically or mouse wheel: semitones · double-click: reset",
+            "Gate · off = release within the sequence (click, drag to paint)",
+            "Ring modulation by the source voice (needs triangle)",
+            "Hard sync to the source voice",
+            "Absolute note: fixed pitch regardless of the key played (drums)",
+            "" };
+        if (onHint) onHint (linked ? String() : U (hints[(int) col]));
+    }
+}
+
+void VoiceSequencer::mouseExit (const MouseEvent&)
+{
+    hoverRow = -1;
+    hoverCol = ColNone;
+    if (onHint) onHint ({});
+    repaint();
+}
+
+// ---------------------------------------------------------------------------
+// Menus and templates
+// ---------------------------------------------------------------------------
+
+void VoiceSequencer::showWaveMenu (int row)
+{
+    PopupMenu m;
+    const auto& choices = bk::waveChoices();
+    const auto cur = seq().get (row);
+    for (int i = 0; i < (int) choices.size(); ++i)
+        m.addItem (i + 1, String (choices[(size_t) i].shortName).paddedRight (' ', 5) + U (choices[(size_t) i].longName),
+                   true, cur.wave == choices[(size_t) i].bits);
+
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+        [safe = Component::SafePointer<VoiceSequencer> (this), row] (int r)
+        {
+            if (safe == nullptr || r <= 0) return;
+            auto st = safe->seq().get (row);
+            st.wave = bk::waveChoices()[(size_t) r - 1].bits;
+            safe->seq().set (row, st);
+            safe->ensureLength (row);
+            safe->changed();
+        });
+}
+
+void VoiceSequencer::showMenu()
+{
+    PopupMenu arps, sounds, drums, m;
+    arps.addItem (1, "Major 0-4-7");
+    arps.addItem (2, "Minor 0-3-7");
+    arps.addItem (3, "Dom7 0-4-7-10");
+    arps.addItem (4, "Minor7 0-3-7-10");
+    arps.addItem (5, "Octave 0-12");
+    arps.addItem (6, "Power 0-7-12");
+    arps.addItem (7, "Sus4 0-5-7");
+    arps.addItem (24, "Trill 0-1");
+    sounds.addItem (20, U ("Pluck (saw click → pulse)"));
+    sounds.addItem (21, U ("Noise-Attack"));
+    sounds.addItem (22, U ("Sync sweep (needs a sync source)"));
+    sounds.addItem (23, U ("Laser down"));
+    drums.addItem (30, "Kick");
+    drums.addItem (31, "Snare");
+    drums.addItem (32, "Hi-Hat");
+    drums.addItem (33, "Tom (follows key)");
+
+    m.addSectionHeader ("VOICE " + String (voice + 1));
+    m.addSubMenu ("Arpeggios", arps);
+    m.addSubMenu ("Sounds", sounds);
+    m.addSubMenu ("Drums", drums);
+    m.addSeparator();
+    m.addItem (100, "Copy");
+    m.addItem (101, "Paste", clipboardValid);
+    m.addItem (102, "Clear");
+
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menuButton),
+        [safe = Component::SafePointer<VoiceSequencer> (this)] (int r)
+        {
+            if (safe == nullptr || r <= 0) return;
+            if (r == 100) { clipboard = bk::readSequence (safe->seq()); clipboardValid = true; return; }
+            if (r == 101) { if (clipboardValid) bk::writeSequence (safe->seq(), clipboard); safe->changed(); return; }
+            if (r == 102)
+            {
+                bk::SeqData d;
+                d.steps = { bk::Step() };
+                bk::writeSequence (safe->seq(), d);
+                safe->changed();
+                return;
+            }
+            safe->applyTemplate (r);
+        });
+}
+
+void VoiceSequencer::applyTemplate (int id)
+{
+    using namespace bk;
+    auto S = [] (uint8_t w, int n) { Step s; s.wave = w; s.note = (int8_t) n; return s; };
+    auto A = [&S] (uint8_t w, int n) { Step s = S (w, n); s.absNote = true; return s; };
+
+    // arps keep the waveform of the first step
+    uint8_t b = seq().get (0).wave;
+    if (b == WaveOff || b == WaveNoise) b = WavePulse;
+
+    SeqData d;
+    auto arp = [&] (std::initializer_list<int> notes) { for (int n : notes) d.steps.push_back (S (b, n)); d.loop = 0; };
+
+    switch (id)
+    {
+        case 1: arp ({ 0, 4, 7 }); break;
+        case 2: arp ({ 0, 3, 7 }); break;
+        case 3: arp ({ 0, 4, 7, 10 }); break;
+        case 4: arp ({ 0, 3, 7, 10 }); break;
+        case 5: arp ({ 0, 12 }); break;
+        case 6: arp ({ 0, 7, 12 }); break;
+        case 7: arp ({ 0, 5, 7 }); break;
+        case 24: arp ({ 0, 1 }); break;
+        case 20: d.steps = { S (WaveSaw, 12), S (b, 0) }; d.loop = 1; break;
+        case 21: d.steps = { S (WaveNoise, 24), S (b, 0) }; d.loop = 1; break;
+        case 22:
+            for (int n = 12; n <= 30; n += 2) { Step s = S (WaveSaw, n); s.sync = true; d.steps.push_back (s); }
+            d.loop = -1;
+            break;
+        case 23: for (int n : { 36, 30, 24, 19, 14, 10, 6, 3, 0 }) d.steps.push_back (S (b, n)); d.loop = -1; break;
+        case 30: d.steps = { A (WaveNoise, 84), A (WavePulse, 50), A (WavePulse, 46), A (WaveTri, 42), A (WaveTri, 39),
+                             A (WaveTri, 36), A (WaveTri, 34), A (WaveTri, 32), A (WaveTri, 31) }; d.loop = -1; break;
+        case 31: d.steps = { A (WaveNoise, 88), A (WavePulse, 55), A (WavePulse, 52), A (WaveNoise, 84),
+                             A (WaveNoise, 82), A (WaveNoise, 80) }; d.loop = -1; break;
+        case 32: d.steps = { A (WaveNoise, 110) }; d.loop = -1; break;
+        case 33: d.steps = { S (WaveNoise, 24), S (WaveTri, 0), S (WaveTri, -2), S (WaveTri, -4), S (WaveTri, -6), S (WaveTri, -8) };
+                 d.loop = -1; break;
+        default: return;
+    }
+    writeSequence (seq(), d);
+    changed();
+}

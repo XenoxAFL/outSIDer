@@ -1,0 +1,509 @@
+// outSIDer – SID synthesizer
+// Copyright (C) 2026  Frank "Xenox" Neumann / Particular Sound
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+using namespace juce;
+
+namespace
+{
+    const char* globalIds[23] = {
+        ids::mode, ids::link, ids::legato, ids::arpSpeed, ids::chip, ids::clock, ids::tickMul,
+        ids::filterChar, ids::cutoff, ids::resonance, ids::lp, ids::bp, ids::hp, ids::fSweep,
+        ids::volume, ids::hardRestart, ids::bendRange, ids::gain,
+        ids::fEnvA, ids::fEnvD, ids::fEnvS, ids::fEnvR, ids::fEnvAmt };
+
+    enum G { gMode, gLink, gLegato, gArp, gChip, gClock, gTick, gFChar, gCut, gRes, gLp, gBp, gHp,
+             gSweep, gVol, gHR, gBend, gGain, gEnvA, gEnvD, gEnvS, gEnvR, gEnvAmt };
+    enum V { vOn, vAtk, vDec, vSus, vRel, vTrans, vDetune, vFilter, vPwStart, vPwMode, vPwSpeed,
+             vPwMin, vPwMax, vVibDepth, vVibSpeed, vVibDelay, vGlide, vSeqSpeed };
+
+    const int attackMs[16]  = { 2, 8, 16, 24, 38, 56, 68, 80, 100, 250, 500, 800, 1000, 3000, 5000, 8000 };
+
+    String msText (int ms)
+    {
+        return ms >= 1000 ? String (ms / 1000.0f, 1) + " s" : String (ms) + " ms";
+    }
+
+    std::unique_ptr<AudioParameterInt> intP (const String& id, const String& name, int lo, int hi, int def,
+                                             std::function<String (int, int)> toText = nullptr)
+    {
+        auto attr = AudioParameterIntAttributes();
+        if (toText) attr = attr.withStringFromValueFunction (toText);
+        return std::make_unique<AudioParameterInt> (ParameterID { id, 1 }, name, lo, hi, def, attr);
+    }
+
+    std::unique_ptr<AudioParameterBool> boolP (const String& id, const String& name, bool def)
+    {
+        return std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, name, def);
+    }
+
+    std::unique_ptr<AudioParameterChoice> choiceP (const String& id, const String& name, StringArray c, int def)
+    {
+        return std::make_unique<AudioParameterChoice> (ParameterID { id, 1 }, name, c, def);
+    }
+
+    std::unique_ptr<AudioParameterFloat> floatP (const String& id, const String& name, float lo, float hi,
+                                                 float def, const String& unit, int decimals = 0)
+    {
+        return std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, NormalisableRange<float> (lo, hi), def,
+            AudioParameterFloatAttributes().withLabel (unit)
+                .withStringFromValueFunction ([decimals] (float v, int) { return String (v, decimals); }));
+    }
+}
+
+AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
+{
+    AudioProcessorValueTreeState::ParameterLayout layout;
+
+    auto group = std::make_unique<AudioProcessorParameterGroup> ("global", "Global", "|");
+    group->addChild (choiceP (ids::mode, "Play Mode", { "Poly", "Mono", "Arp" }, 1));
+    group->addChild (boolP   (ids::link, "Link Voices", false));
+    group->addChild (boolP   (ids::legato, "Legato", false));
+    group->addChild (intP    (ids::arpSpeed, "Arp Speed", 1, 16, 2, [] (int v, int) { return String (v) + " Ticks"; }));
+    group->addChild (choiceP (ids::chip, "Chip", { "6581", "8580" }, 0));
+    group->addChild (choiceP (ids::clock, "Clock", { "PAL", "NTSC" }, 0));
+    group->addChild (choiceP (ids::tickMul, "Player Speed", { "1x", "2x", "3x", "4x" }, 0));
+    group->addChild (floatP  (ids::filterChar, "Filter Character", 0.0f, 1.0f, 0.5f, "", 2));
+    group->addChild (intP    (ids::cutoff, "Cutoff", 0, 2047, 1024));
+    group->addChild (intP    (ids::resonance, "Resonance", 0, 15, 8));
+    group->addChild (boolP   (ids::lp, "Lowpass", true));
+    group->addChild (boolP   (ids::bp, "Bandpass", false));
+    group->addChild (boolP   (ids::hp, "Highpass", false));
+    group->addChild (intP    (ids::fSweep, "Filter Sweep", -64, 64, 0, [] (int v, int) { return (v > 0 ? "+" : "") + String (v) + "/Tick"; }));
+    group->addChild (intP    (ids::volume, "Volume", 0, 15, 15));
+    group->addChild (choiceP (ids::hardRestart, "Hard Restart", { "Off", "Short", "Long" }, 1));
+    group->addChild (intP    (ids::bendRange, "Pitch Bend Range", 1, 24, 2, [] (int v, int) { return String (v) + " st"; }));
+    group->addChild (floatP  (ids::gain, "Output", -24.0f, 12.0f, 0.0f, "dB", 1));
+    group->addChild (intP    (ids::fEnvA, "Filter Env Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }));
+    group->addChild (intP    (ids::fEnvD, "Filter Env Decay", 0, 15, 8,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+    group->addChild (intP    (ids::fEnvS, "Filter Env Sustain", 0, 15, 0));
+    group->addChild (intP    (ids::fEnvR, "Filter Env Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+    group->addChild (intP    (ids::fEnvAmt, "Filter Env Amount", -2047, 2047, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
+    layout.add (std::move (group));
+
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
+        const String n = "V" + String (v + 1) + " ";
+        auto g = std::make_unique<AudioProcessorParameterGroup> ("voice" + String (v + 1), "Voice " + String (v + 1), "|");
+        g->addChild (boolP (ids::v (v, "on"), n + "On", v == 0));
+        g->addChild (intP  (ids::v (v, "atk"), n + "Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }));
+        g->addChild (intP  (ids::v (v, "dec"), n + "Decay", 0, 15, 9,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+        g->addChild (intP  (ids::v (v, "sus"), n + "Sustain", 0, 15, 10));
+        g->addChild (intP  (ids::v (v, "rel"), n + "Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+        g->addChild (intP  (ids::v (v, "transpose"), n + "Transpose", -36, 36, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
+        g->addChild (floatP (ids::v (v, "detune"), n + "Detune", -100.0f, 100.0f, 0.0f, "ct"));
+        g->addChild (boolP (ids::v (v, "filter"), n + "Filter", false));
+        g->addChild (intP  (ids::v (v, "pwStart"), n + "Pulse Width", 0, 4095, 2048, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }));
+        g->addChild (choiceP (ids::v (v, "pwMode"), n + "PW Mode", { "Static", "Ping-Pong", "Rising" }, 0));
+        g->addChild (intP  (ids::v (v, "pwSpeed"), n + "PW Speed", 0, 255, 32));
+        g->addChild (intP  (ids::v (v, "pwMin"), n + "PW Min", 0, 4095, 512,  [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }));
+        g->addChild (intP  (ids::v (v, "pwMax"), n + "PW Max", 0, 4095, 3584, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }));
+        g->addChild (floatP (ids::v (v, "vibDepth"), n + "Vibrato Depth", 0.0f, 100.0f, 0.0f, "ct"));
+        g->addChild (intP  (ids::v (v, "vibSpeed"), n + "Vibrato Speed", 2, 64, 8, [] (int x, int) { return String (x) + " Ticks"; }));
+        g->addChild (intP  (ids::v (v, "vibDelay"), n + "Vibrato Delay", 0, 100, 10, [] (int x, int) { return String (x) + " Ticks"; }));
+        g->addChild (intP  (ids::v (v, "glide"), n + "Glide", 0, 64, 0, [] (int x, int) { return x == 0 ? String ("Off") : String (x) + " Ticks"; }));
+        g->addChild (intP  (ids::v (v, "seqSpeed"), n + "Seq Speed", 1, 16, 1, [] (int x, int) { return String (x) + " Tick" + (x > 1 ? "s" : ""); }));
+        layout.add (std::move (g));
+    }
+    return layout;
+}
+
+OutsiderProcessor::OutsiderProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "OUTSIDER", createLayout())
+{
+    for (int i = 0; i < 23; ++i)
+        gp[i] = apvts.getRawParameterValue (globalIds[i]);
+
+    for (int v = 0; v < bk::kNumVoices; ++v)
+        for (int i = 0; i < ids::voiceParams.size(); ++i)
+            vp[(size_t) v].p[(size_t) i] = apvts.getRawParameterValue (ids::v (v, ids::voiceParams[i].toRawUTF8()));
+
+    engine.setSequences (&sequences);
+    setCurrentProgram (0);
+}
+
+bool OutsiderProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto& out = layouts.getMainOutputChannelSet();
+    return out == AudioChannelSet::mono() || out == AudioChannelSet::stereo();
+}
+
+// ---------------------------------------------------------------------------
+
+bk::Patch OutsiderProcessor::currentPatch() const
+{
+    auto i = [] (std::atomic<float>* p) { return (int) std::lround (p->load (std::memory_order_relaxed)); };
+    auto f = [] (std::atomic<float>* p) { return p->load (std::memory_order_relaxed); };
+    auto b = [] (std::atomic<float>* p) { return p->load (std::memory_order_relaxed) > 0.5f; };
+
+    bk::Patch p;
+    auto& g = p.global;
+    g.mode        = (bk::PlayMode) i (gp[gMode]);
+    g.linkVoices  = b (gp[gLink]);
+    g.legato      = b (gp[gLegato]);
+    g.arpSpeed    = i (gp[gArp]);
+    g.is6581      = i (gp[gChip]) == 0;
+    g.ntsc        = i (gp[gClock]) == 1;
+    g.tickMul     = i (gp[gTick]) + 1;
+    g.filterChar  = f (gp[gFChar]);
+    g.cutoff      = i (gp[gCut]);
+    g.resonance   = i (gp[gRes]);
+    g.lp          = b (gp[gLp]);
+    g.bp          = b (gp[gBp]);
+    g.hp          = b (gp[gHp]);
+    g.filterSweep = i (gp[gSweep]);
+    g.volume      = i (gp[gVol]);
+    g.hardRestart = (bk::HardRestart) i (gp[gHR]);
+    g.bendRange   = i (gp[gBend]);
+    g.outputGainDb = f (gp[gGain]);
+    g.fEnvAttack  = i (gp[gEnvA]);
+    g.fEnvDecay   = i (gp[gEnvD]);
+    g.fEnvSustain = i (gp[gEnvS]);
+    g.fEnvRelease = i (gp[gEnvR]);
+    g.fEnvAmount  = i (gp[gEnvAmt]);
+
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
+        const auto& q = vp[(size_t) v].p;
+        auto& in = p.inst[(size_t) v];
+        in.enabled   = b (q[vOn]);
+        in.attack    = i (q[vAtk]);
+        in.decay     = i (q[vDec]);
+        in.sustain   = i (q[vSus]);
+        in.release   = i (q[vRel]);
+        in.transpose = i (q[vTrans]);
+        in.detune    = f (q[vDetune]);
+        in.filter    = b (q[vFilter]);
+        in.pwStart   = i (q[vPwStart]);
+        in.pwMode    = (bk::PulseMode) i (q[vPwMode]);
+        in.pwSpeed   = i (q[vPwSpeed]);
+        in.pwMin     = i (q[vPwMin]);
+        in.pwMax     = i (q[vPwMax]);
+        in.vibDepth  = f (q[vVibDepth]);
+        in.vibSpeed  = i (q[vVibSpeed]);
+        in.vibDelay  = i (q[vVibDelay]);
+        in.glide     = i (q[vGlide]);
+        in.seqSpeed  = i (q[vSeqSpeed]);
+    }
+    return p;
+}
+
+void OutsiderProcessor::loadPatch (const bk::Patch& p)
+{
+    auto set = [this] (const String& id, float value)
+    {
+        if (auto* param = apvts.getParameter (id))
+            param->setValueNotifyingHost (param->convertTo0to1 (value));
+    };
+    auto bf = [] (bool x) { return x ? 1.0f : 0.0f; };
+
+    const auto& g = p.global;
+    set (ids::mode, (float) (int) g.mode);
+    set (ids::link, bf (g.linkVoices));
+    set (ids::legato, bf (g.legato));
+    set (ids::arpSpeed, (float) g.arpSpeed);
+    set (ids::chip, g.is6581 ? 0.0f : 1.0f);
+    set (ids::clock, g.ntsc ? 1.0f : 0.0f);
+    set (ids::tickMul, (float) (g.tickMul - 1));
+    set (ids::filterChar, g.filterChar);
+    set (ids::cutoff, (float) g.cutoff);
+    set (ids::resonance, (float) g.resonance);
+    set (ids::lp, bf (g.lp));
+    set (ids::bp, bf (g.bp));
+    set (ids::hp, bf (g.hp));
+    set (ids::fSweep, (float) g.filterSweep);
+    set (ids::volume, (float) g.volume);
+    set (ids::hardRestart, (float) (int) g.hardRestart);
+    set (ids::bendRange, (float) g.bendRange);
+    set (ids::gain, g.outputGainDb);
+    set (ids::fEnvA, (float) g.fEnvAttack);
+    set (ids::fEnvD, (float) g.fEnvDecay);
+    set (ids::fEnvS, (float) g.fEnvSustain);
+    set (ids::fEnvR, (float) g.fEnvRelease);
+    set (ids::fEnvAmt, (float) g.fEnvAmount);
+
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
+        const auto& in = p.inst[(size_t) v];
+        set (ids::v (v, "on"), bf (in.enabled));
+        set (ids::v (v, "atk"), (float) in.attack);
+        set (ids::v (v, "dec"), (float) in.decay);
+        set (ids::v (v, "sus"), (float) in.sustain);
+        set (ids::v (v, "rel"), (float) in.release);
+        set (ids::v (v, "transpose"), (float) in.transpose);
+        set (ids::v (v, "detune"), in.detune);
+        set (ids::v (v, "filter"), bf (in.filter));
+        set (ids::v (v, "pwStart"), (float) in.pwStart);
+        set (ids::v (v, "pwMode"), (float) (int) in.pwMode);
+        set (ids::v (v, "pwSpeed"), (float) in.pwSpeed);
+        set (ids::v (v, "pwMin"), (float) in.pwMin);
+        set (ids::v (v, "pwMax"), (float) in.pwMax);
+        set (ids::v (v, "vibDepth"), in.vibDepth);
+        set (ids::v (v, "vibSpeed"), (float) in.vibSpeed);
+        set (ids::v (v, "vibDelay"), (float) in.vibDelay);
+        set (ids::v (v, "glide"), (float) in.glide);
+        set (ids::v (v, "seqSpeed"), (float) in.seqSpeed);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Programs = factory presets
+// ---------------------------------------------------------------------------
+
+int OutsiderProcessor::getNumPrograms()
+{
+    return (int) bk::factoryPresets().size();
+}
+
+const String OutsiderProcessor::getProgramName (int index)
+{
+    const auto& list = bk::factoryPresets();
+    return isPositiveAndBelow (index, (int) list.size()) ? String (list[(size_t) index].name) : String();
+}
+
+void OutsiderProcessor::setCurrentProgram (int index)
+{
+    const auto& list = bk::factoryPresets();
+    if (! isPositiveAndBelow (index, (int) list.size())) return;
+
+    currentProgram = index;
+    currentUserPreset = {};
+    const auto& pr = list[(size_t) index];
+    loadPatch (pr.patch);
+    for (int v = 0; v < bk::kNumVoices; ++v)
+        bk::writeSequence (sequences[(size_t) v], pr.seq[(size_t) v]);
+    ++sequenceGeneration;
+    resetRequested = true;
+}
+
+// ---------------------------------------------------------------------------
+// Audio
+// ---------------------------------------------------------------------------
+
+void OutsiderProcessor::prepareToPlay (double sampleRate, int)
+{
+    engine.setPatch (currentPatch());
+    engine.prepare (sampleRate);
+    keyboardState.reset();
+}
+
+void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+{
+    ScopedNoDenormals noDenormals;
+
+    keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
+
+    engine.setPatch (currentPatch());
+    if (resetRequested.exchange (false))
+        engine.allNotesOff();
+
+    float* out = buffer.getWritePointer (0);
+    const int numSamples = buffer.getNumSamples();
+    int pos = 0;
+
+    for (const auto meta : midi)
+    {
+        const int at = jlimit (0, numSamples, meta.samplePosition);
+        if (at > pos) { engine.render (out + pos, at - pos); pos = at; }
+
+        const auto m = meta.getMessage();
+        if (m.isNoteOn())                          engine.noteOn (m.getNoteNumber(), m.getVelocity());
+        else if (m.isNoteOff())                    engine.noteOff (m.getNoteNumber());
+        else if (m.isPitchWheel())                 engine.pitchBend (m.getPitchWheelValue());
+        else if (m.isControllerOfType (1))         engine.modWheel (m.getControllerValue());
+        else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allNotesOff();
+    }
+    if (pos < numSamples)
+        engine.render (out + pos, numSamples - pos);
+
+    for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
+        buffer.copyFrom (ch, 0, buffer, 0, 0, numSamples);
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+ValueTree OutsiderProcessor::createState()
+{
+    auto state = apvts.copyState();
+    state.removeChild (state.getChildWithName ("SEQUENCES"), nullptr);
+
+    ValueTree seqs ("SEQUENCES");
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
+        const auto& s = sequences[(size_t) v];
+        ValueTree t ("SEQ");
+        t.setProperty ("voice", v, nullptr);
+        t.setProperty ("length", s.length.load(), nullptr);
+        t.setProperty ("loop", s.loop.load(), nullptr);
+        StringArray steps;
+        for (int i = 0; i < bk::kMaxSteps; ++i)
+            steps.add (String::toHexString ((int) s.steps[(size_t) i].load()));
+        t.setProperty ("steps", steps.joinIntoString (","), nullptr);
+        seqs.appendChild (t, nullptr);
+    }
+    state.appendChild (seqs, nullptr);
+    return state;
+}
+
+bool OutsiderProcessor::applyState (ValueTree state)
+{
+    if (! state.hasType (apvts.state.getType())) return false;
+
+    if (auto seqs = state.getChildWithName ("SEQUENCES"); seqs.isValid())
+    {
+        for (auto t : seqs)
+        {
+            const int v = t.getProperty ("voice", -1);
+            if (! isPositiveAndBelow (v, bk::kNumVoices)) continue;
+            auto& s = sequences[(size_t) v];
+            auto steps = StringArray::fromTokens (t.getProperty ("steps").toString(), ",", "");
+            for (int i = 0; i < bk::kMaxSteps; ++i)
+                s.steps[(size_t) i].store (i < steps.size() ? (uint32_t) steps[i].getHexValue32() : bk::Step().pack());
+            s.length = jlimit (1, bk::kMaxSteps, (int) t.getProperty ("length", 1));
+            s.loop   = jlimit (-1, bk::kMaxSteps - 1, (int) t.getProperty ("loop", 0));
+        }
+        state.removeChild (seqs, nullptr);
+    }
+    // only parameters go into the APVTS
+    for (auto* key : { "program", "uiScale", "userPreset", "presetName", "category" })
+        state.removeProperty (key, nullptr);
+    // older presets/projects lack newer parameters: give those their default
+    for (auto* param : getParameters())
+        if (auto* rp = dynamic_cast<RangedAudioParameter*> (param))
+            if (! state.getChildWithProperty ("id", rp->getParameterID()).isValid())
+            {
+                ValueTree pt ("PARAM");
+                pt.setProperty ("id", rp->getParameterID(), nullptr);
+                pt.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
+                state.appendChild (pt, nullptr);
+            }
+    apvts.replaceState (state);
+    ++sequenceGeneration;
+    resetRequested = true;
+    return true;
+}
+
+void OutsiderProcessor::getStateInformation (MemoryBlock& destData)
+{
+    auto state = createState();
+    state.setProperty ("program", currentProgram, nullptr);
+    state.setProperty ("userPreset", currentUserPreset, nullptr);
+    state.setProperty ("uiScale", uiScale, nullptr);
+
+    if (auto xml = state.createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void OutsiderProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr) return;
+
+    auto state = ValueTree::fromXml (*xml);
+    if (! state.hasType (apvts.state.getType())) return;
+
+    currentProgram    = state.getProperty ("program", 0);
+    currentUserPreset = state.getProperty ("userPreset", String()).toString();
+    uiScale = (float) (double) state.getProperty ("uiScale", 0.85);
+    applyState (state);
+}
+
+// ---------------------------------------------------------------------------
+// User presets: one XML file per preset in
+// ~/Library/Audio/Presets/Particular-Sound/outSIDer (macOS)
+// ---------------------------------------------------------------------------
+
+File OutsiderProcessor::userPresetFolder()
+{
+   #if JUCE_MAC
+    auto dir = File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Library/Audio/Presets/Particular-Sound/outSIDer");
+   #else
+    auto dir = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Particular-Sound/outSIDer/Presets");
+   #endif
+    return dir;
+}
+
+Array<File> OutsiderProcessor::getUserPresets() const
+{
+    auto files = userPresetFolder().findChildFiles (File::findFiles, false, "*.outsider");
+    std::sort (files.begin(), files.end(), [] (const File& a, const File& b)
+               { return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0; });
+    return files;
+}
+
+File OutsiderProcessor::userPresetFile (const String& name)
+{
+    return userPresetFolder().getChildFile (File::createLegalFileName (name.trim()) + ".outsider");
+}
+
+bool OutsiderProcessor::saveUserPreset (const String& name, const String& category)
+{
+    const auto clean = name.trim();
+    if (clean.isEmpty()) return false;
+
+    auto dir = userPresetFolder();
+    if (! dir.createDirectory()) return false;
+
+    auto state = createState();
+    state.setProperty ("presetName", clean, nullptr);
+    state.setProperty ("category", category, nullptr);
+    auto xml = state.createXml();
+    if (xml == nullptr || ! xml->writeTo (userPresetFile (clean))) return false;
+
+    currentUserPreset = clean;
+    ++presetListGeneration;
+    return true;
+}
+
+bool OutsiderProcessor::deleteUserPreset (const File& file)
+{
+    if (file.getParentDirectory() != userPresetFolder() || ! file.hasFileExtension ("outsider")) return false;
+    if (! file.deleteFile()) return false;
+    if (file.getFileNameWithoutExtension() == currentUserPreset) currentUserPreset = {};
+    ++presetListGeneration;
+    return true;
+}
+
+String OutsiderProcessor::readPresetCategory (const File& file)
+{
+    // only the root element's attributes are needed
+    XmlDocument doc (file);
+    if (auto xml = doc.getDocumentElementIfTagMatches ("OUTSIDER"))
+        return xml->getStringAttribute ("category", "Other");
+    return "Other";
+}
+
+String OutsiderProcessor::currentCategory() const
+{
+    if (currentUserPreset.isNotEmpty())
+        return readPresetCategory (userPresetFile (currentUserPreset));
+    const auto& list = bk::factoryPresets();
+    return isPositiveAndBelow (currentProgram, (int) list.size()) ? String (list[(size_t) currentProgram].category) : String ("Other");
+}
+
+bool OutsiderProcessor::loadUserPreset (const File& file)
+{
+    auto xml = XmlDocument::parse (file);
+    if (xml == nullptr) return false;
+    if (! applyState (ValueTree::fromXml (*xml))) return false;
+    currentUserPreset = file.getFileNameWithoutExtension();
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+
+AudioProcessorEditor* OutsiderProcessor::createEditor()
+{
+    return new OutsiderEditor (*this);
+}
+
+AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new OutsiderProcessor();
+}

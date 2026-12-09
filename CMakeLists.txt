@@ -1,0 +1,123 @@
+cmake_minimum_required(VERSION 3.22)
+
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+# Universal binary (Apple Silicon + Intel). Comment out to build only for your Mac.
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+
+project(OutSIDer VERSION 0.3.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(BK_BUILD_TESTS "Build the offline render test" ON)
+option(BK_COPY_AFTER_BUILD "Install the plugins into the system plugin folders after building" ON)
+# Optional: point to local checkouts instead of downloading
+set(BK_JUCE_DIR "" CACHE PATH "Local JUCE checkout (optional)")
+set(BK_CLAP_JUCE_DIR "" CACHE PATH "Local clap-juce-extensions checkout (optional)")
+
+include(FetchContent)
+set(FETCHCONTENT_QUIET OFF)
+
+# ---------------------------------------------------------------- JUCE
+if(BK_JUCE_DIR)
+    add_subdirectory(${BK_JUCE_DIR} JUCE EXCLUDE_FROM_ALL)
+else()
+    FetchContent_Declare(JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG        8.0.15
+        GIT_SHALLOW    TRUE)
+    FetchContent_MakeAvailable(JUCE)
+endif()
+
+# ---------------------------------------------------------------- CLAP
+if(BK_CLAP_JUCE_DIR)
+    add_subdirectory(${BK_CLAP_JUCE_DIR} clap-juce-extensions EXCLUDE_FROM_ALL)
+else()
+    FetchContent_Declare(clap-juce-extensions
+        GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+        GIT_TAG        main
+        GIT_SHALLOW    TRUE)
+    FetchContent_MakeAvailable(clap-juce-extensions)
+endif()
+
+# ---------------------------------------------------------------- reSIDfp
+add_subdirectory(external/residfp)
+
+# ---------------------------------------------------------------- Engine (JUCE free)
+add_library(bk_engine STATIC
+    source/engine/SidEngine.cpp
+    source/engine/Presets.cpp)
+target_include_directories(bk_engine PUBLIC source/engine)
+
+# MSVC: our sources are UTF-8 (umlauts, symbols in UI strings)
+if(MSVC)
+    target_compile_options(bk_engine PRIVATE /utf-8 /Zc:__cplusplus)
+    target_compile_options(residfp PRIVATE /utf-8 /Zc:__cplusplus /wd4244 /wd4267)
+    target_compile_definitions(residfp PRIVATE _USE_MATH_DEFINES)
+endif()
+target_link_libraries(bk_engine PUBLIC residfp)
+set_target_properties(bk_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# ---------------------------------------------------------------- Plugin
+juce_add_plugin(OutSIDer
+    COMPANY_NAME                "Particular-Sound"
+    COMPANY_WEBSITE             "https://www.particular-sound.de"
+    BUNDLE_ID                   "de.particular-sound.outsider"
+    PLUGIN_MANUFACTURER_CODE    Ptsd
+    PLUGIN_CODE                 Otsd
+    PRODUCT_NAME                "outSIDer"
+    DESCRIPTION                 "C64 SID synthesizer (reSIDfp)"
+    IS_SYNTH                    TRUE
+    NEEDS_MIDI_INPUT            TRUE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     ${BK_COPY_AFTER_BUILD}
+    AU_MAIN_TYPE                kAudioUnitType_MusicDevice
+    VST3_CATEGORIES             Instrument Synth
+    FORMATS                     AU VST3 Standalone)
+
+juce_add_binary_data(OutSIDer_Resources SOURCES
+    resources/Montserrat-Medium.ttf
+    resources/Montserrat-SemiBold.ttf
+    resources/Montserrat-Bold.ttf
+    resources/logo.png)
+
+target_sources(OutSIDer PRIVATE
+    source/plugin/PluginProcessor.cpp
+    source/plugin/PluginEditor.cpp
+    source/plugin/VoiceSequencer.cpp
+    source/plugin/PresetBrowser.cpp
+    source/plugin/Widgets.cpp
+    source/plugin/LookAndFeel.cpp)
+
+target_include_directories(OutSIDer PRIVATE source/plugin)
+if(MSVC)
+    target_compile_options(OutSIDer PRIVATE /utf-8 /Zc:__cplusplus)
+endif()
+
+target_compile_definitions(OutSIDer PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0)
+
+target_link_libraries(OutSIDer
+    PRIVATE
+        bk_engine
+        OutSIDer_Resources
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+clap_juce_extensions_plugin(TARGET OutSIDer
+    CLAP_ID "de.particular-sound.outsider"
+    CLAP_FEATURES instrument synthesizer "mono" "stereo")
+
+# ---------------------------------------------------------------- Test
+if(BK_BUILD_TESTS)
+    add_executable(render_presets tests/render_presets.cpp)
+    target_link_libraries(render_presets PRIVATE bk_engine)
+endif()
