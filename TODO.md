@@ -3,6 +3,7 @@
 - Factory drum presets (Kick, Snare, Hi-Hat, Tom) default to Hard Restart **Long** instead of Short.
 - New Hard Restart option **2 Frames**, matching SID-Wizard's HR type 2 (HR-ADSR for two frames before the note).
 - Fine adjustment for all knobs: holding **Shift** while dragging turns the knob slower and in finer steps.
+- Typed knob values in the displayed unit: "120" or "120 ms" picks the nearest SID ADSR step (attack table, decay/release x3), also "1.5 s"; pulse width in %, detune in cents, vibrato/glide in ticks, etc. (today "120" is read as step 120 and clamped).
 - Sequencer scrolling: a real, draggable scrollbar to the right of each of the three sequencers, and calmer touchpad scrolling (accumulate small wheel deltas instead of jumping 2 rows per event).
 
 ## Ideas (to evaluate first)
