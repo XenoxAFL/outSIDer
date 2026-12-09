@@ -7,4 +7,10 @@
 
 ## Ideas (to evaluate first)
 
-- **SID instrument import:** load a .sid file, pick a voice and a moment in the song, and take over the instrument (wavetable with hex values and notes, ADSR, pulse width, filter, vibrato, hard restart). First test the analysis by hand on a few songs to see how well it works.
+- **SID instrument import:** analyse instruments from original C64 songs and rebuild them in outSIDer.
+  1. Load a .sid file; a built-in 6502 emulation runs the song's player silently and logs every SID register write per tick (works for PAL/NTSC, VBI and CIA-timer multispeed).
+  2. Detect instruments automatically: recurring note starts per voice with the same waveform sequence (as done by hand for Eliminator / Jeroen Tel and 8th Frame / Soeren Lund).
+  3. The user picks the sound from a list ("voice 3, 47x, first at 0:16") with a preview button for each.
+  4. Convert to a preset: sequencer steps (control byte + absolute/relative notes per tick), ADSR, pulse width, filter, hard restart, player speed.
+  Limits: songs faster than 4x need 8x player speed; instruments longer than 32 steps or spread over several voices only approximate; digi/volume tricks not transferable.
+- **8x player speed** and **test bit ($08) in sequencer steps** (needed for multispeed songs like 8th Frame).
