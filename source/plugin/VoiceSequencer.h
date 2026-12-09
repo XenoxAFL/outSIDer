@@ -24,6 +24,7 @@ public:
     std::function<void (const juce::String&)> onHint;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -68,6 +69,8 @@ private:
     bool playActive = false;
     int firstRow = 0;
     int hoverRow = -1;
+    juce::Point<int> mousePos;      // for the instant hex/name bubble over the WAVE column
+    void paintWaveBubble (juce::Graphics&);
     Col hoverCol = ColNone;
 
     // drag state

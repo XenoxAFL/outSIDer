@@ -498,10 +498,76 @@ void VoiceSequencer::mouseWheelMove (const MouseEvent& e, const MouseWheelDetail
     repaint();
 }
 
+void VoiceSequencer::paintOverChildren (Graphics& g)
+{
+    paintWaveBubble (g);
+}
+
+void VoiceSequencer::paintWaveBubble (Graphics& g)
+{
+    using namespace colours;
+    if (linked || hoverCol != ColWave || hoverRow < 0 || dragCol != ColNone || hexRow >= 0) return;
+
+    const auto st = seq().get (hoverRow);
+    const auto& choices = bk::waveChoices();
+    const int ci = bk::waveChoiceIndex (st.wave);
+    auto hx = [] (int v) { return "$" + String::toHexString (v).paddedLeft ('0', 2).toUpperCase(); };
+
+    const String name = ci == 0 ? String ("OFF") : String (choices[(size_t) ci].shortName);
+    String stepFlags;
+    if (st.ring) stepFlags << " + ring";
+    if (st.sync) stepFlags << " + sync";
+    if (st.gate) stepFlags << " + gate";
+
+    String big, small;
+    if (hex())
+    {
+        big   = hx (st.controlByte()) + " = " + name;
+        small = stepFlags.isNotEmpty() ? stepFlags.substring (3) : String ("gate off");
+    }
+    else
+    {
+        big   = name + " = " + hx ((st.wave & 0x0f) << 4);
+        small = "this step: " + hx (st.controlByte()) + (stepFlags.isNotEmpty() ? " (" + stepFlags.substring (3) + ")" : String (" (gate off)"));
+    }
+
+    const auto fBig = fonts::get (13.0f, fonts::Weight::Bold, 0.06f);
+    const auto fSmall = fonts::get (10.5f, fonts::Weight::Medium, 0.03f);
+    // measure with the real glyph layout (includes the letter spacing)
+    auto measure = [] (const Font& f, const String& t)
+    {
+        GlyphArrangement ga;
+        ga.addLineOfText (f, t, 0.0f, 0.0f);
+        return ga.getBoundingBox (0, -1, true).getWidth();
+    };
+    const int w = (int) std::ceil (jmax (measure (fBig, big), measure (fSmall, small))) + 30;
+    const int h = 40;
+    auto r = Rectangle<int> (mousePos.x + 14, mousePos.y + 12, w, h);
+    if (r.getRight() > getWidth() - 2) r.setX (mousePos.x - 14 - w);
+    if (r.getBottom() > getHeight() - 2) r.setY (mousePos.y - 12 - h);
+
+    g.setColour (Colours::black.withAlpha (0.5f));
+    g.fillRoundedRectangle (r.toFloat().translated (0.0f, 2.0f), 8.0f);
+    g.setColour (Colour (0xff1e1e1e));
+    g.fillRoundedRectangle (r.toFloat(), 8.0f);
+    g.setColour (accent.withAlpha (0.8f));
+    g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 8.0f, 1.0f);
+
+    auto inner = r.reduced (11, 4);
+    g.setFont (fBig);
+    g.setColour (text);
+    g.drawText (big, inner.removeFromTop (18), Justification::centredLeft, false);
+    g.setFont (fSmall);
+    g.setColour (dim);
+    g.drawText (small, inner, Justification::centredLeft, false);
+}
+
 void VoiceSequencer::mouseMove (const MouseEvent& e)
 {
     const int row = rowAt (e.y);
     const Col col = row >= 0 ? colAt (e.x) : ColNone;
+    mousePos = e.getPosition();
+    if (col == ColWave) repaint();
     if (row != hoverRow || col != hoverCol)
     {
         hoverRow = row;
