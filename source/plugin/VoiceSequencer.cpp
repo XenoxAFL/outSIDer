@@ -56,6 +56,20 @@ VoiceSequencer::VoiceSequencer (OutsiderProcessor& p, int v) : proc (p), voice (
     menuButton.onClick = [this] { showMenu(); };
     addAndMakeVisible (menuButton);
 
+    hexEditor.setFont (fonts::get (12.5f, fonts::Weight::Bold, 0.08f));
+    hexEditor.setJustification (Justification::centred);
+    hexEditor.setInputRestrictions (2, "0123456789abcdefABCDEF");
+    hexEditor.setColour (TextEditor::backgroundColourId, colours::pillOn);
+    hexEditor.setColour (TextEditor::outlineColourId, colours::accent);
+    hexEditor.setColour (TextEditor::focusedOutlineColourId, colours::accent);
+    hexEditor.setColour (TextEditor::textColourId, colours::text);
+    hexEditor.setIndents (0, 0);
+    hexEditor.setBorder ({});
+    hexEditor.onReturnKey = [this] { commitHexEdit(); };
+    hexEditor.onFocusLost = [this] { commitHexEdit(); };
+    hexEditor.onEscapeKey = [this] { hexRow = -1; hexEditor.setVisible (false); };
+    addChildComponent (hexEditor);
+
     refresh();
 }
 
@@ -196,6 +210,7 @@ void VoiceSequencer::paint (Graphics& g)
         String h = heads[c];
         if (c == ColRing) h = String ("R") + srcName (voice);
         if (c == ColSync) h = String ("S") + srcName (voice);
+        if (c == ColWave && hex()) h = "CTRL";
         g.drawText (h, b, Justification::centred, false);
     }
 
@@ -255,10 +270,19 @@ void VoiceSequencer::paint (Graphics& g)
         // wave
         {
             const int ci = bk::waveChoiceIndex (st.wave);
-            g.setFont (fonts::get (11.5f, fonts::Weight::SemiBold, 0.08f));
-            g.setColour (ci == 0 ? faint : tc);
-            g.drawText (ci == 0 ? String ("---") : String (choices[(size_t) ci].shortName),
-                        colBounds (ColWave).withY (rr.getY()).withHeight (rowH), Justification::centred, false);
+            const auto cb = colBounds (ColWave).withY (rr.getY()).withHeight (rowH);
+            if (hex())
+            {
+                g.setFont (fonts::get (12.0f, fonts::Weight::Bold, 0.10f));
+                g.setColour (ci == 0 ? (inSeq ? dim : faint) : (inSeq ? accentHi : faint));
+                g.drawText (String::toHexString ((int) st.controlByte()).paddedLeft ('0', 2).toUpperCase(), cb, Justification::centred, false);
+            }
+            else
+            {
+                g.setFont (fonts::get (11.5f, fonts::Weight::SemiBold, 0.08f));
+                g.setColour (ci == 0 ? faint : tc);
+                g.drawText (ci == 0 ? String ("---") : String (choices[(size_t) ci].shortName), cb, Justification::centred, false);
+            }
         }
 
         // note
@@ -429,7 +453,10 @@ void VoiceSequencer::mouseDrag (const MouseEvent& e)
 void VoiceSequencer::mouseUp (const MouseEvent& e)
 {
     if (! linked && dragCol == ColWave && ! dragMoved && ! e.mods.isPopupMenu())
-        showWaveMenu (dragRow);
+    {
+        if (hex()) beginHexEdit (dragRow);
+        else       showWaveMenu (dragRow);
+    }
     dragCol = ColNone;
 }
 
@@ -490,7 +517,10 @@ void VoiceSequencer::mouseMove (const MouseEvent& e)
             "Hard sync to the source voice",
             "Absolute note: fixed pitch regardless of the key played (drums)",
             "" };
-        if (onHint) onHint (linked ? String() : U (hints[(int) col]));
+        String h = U (hints[(int) col]);
+        if (col == ColWave && hex())
+            h = U ("Control byte ($D404): click to type hex (e.g. 41 = pulse + gate, 81 = noise + gate) · drag or wheel: waveform");
+        if (onHint) onHint (linked ? String() : h);
     }
 }
 
@@ -512,8 +542,16 @@ void VoiceSequencer::showWaveMenu (int row)
     const auto& choices = bk::waveChoices();
     const auto cur = seq().get (row);
     for (int i = 0; i < (int) choices.size(); ++i)
-        m.addItem (i + 1, String (choices[(size_t) i].shortName).paddedRight (' ', 5) + U (choices[(size_t) i].longName),
-                   true, cur.wave == choices[(size_t) i].bits);
+    {
+        String label = String (choices[(size_t) i].shortName).paddedRight (' ', 5) + U (choices[(size_t) i].longName);
+        if (hex())
+        {
+            auto st = cur;
+            st.wave = choices[(size_t) i].bits;
+            label = String::toHexString ((int) st.controlByte()).paddedLeft ('0', 2).toUpperCase() + "   " + label;
+        }
+        m.addItem (i + 1, label, true, cur.wave == choices[(size_t) i].bits);
+    }
 
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition(),
         [safe = Component::SafePointer<VoiceSequencer> (this), row] (int r)
@@ -614,5 +652,46 @@ void VoiceSequencer::applyTemplate (int id)
         default: return;
     }
     writeSequence (seq(), d);
+    changed();
+}
+
+// ---------------------------------------------------------------------------
+// Hex entry of the control byte
+// ---------------------------------------------------------------------------
+
+void VoiceSequencer::beginHexEdit (int row)
+{
+    if (row < 0) return;
+    const int r = row - firstRow;
+    if (r < 0 || r >= visibleRows()) return;
+    hexRow = row;
+    const auto cb = colBounds (ColWave).withY (gridArea().getY() + colHeadH + r * rowH).withHeight (rowH);
+    hexEditor.setBounds (cb.reduced (14, 0).expanded (0, 1));
+    hexEditor.setText (String::toHexString ((int) seq().get (row).controlByte()).paddedLeft ('0', 2).toUpperCase(), false);
+    hexEditor.setVisible (true);
+    hexEditor.grabKeyboardFocus();
+    hexEditor.selectAll();
+}
+
+void VoiceSequencer::commitHexEdit()
+{
+    if (hexRow < 0) return;
+    const int row = hexRow;
+    hexRow = -1;
+    hexEditor.setVisible (false);
+
+    const auto text = hexEditor.getText().trim();
+    if (text.isEmpty()) return;
+    const int v = text.getHexValue32() & 0xff;
+    if (! bk::isValidWave ((uint8_t) (v >> 4)))
+    {
+        if (onHint) onHint (String::toHexString (v).paddedLeft ('0', 2).toUpperCase()
+                            + U (" is not a supported waveform – use 0, 1, 2, 4, 8, 3, 5, 6 or 7 as first digit"));
+        return;
+    }
+    auto st = seq().get (row);
+    st.setControlByte ((uint8_t) v);
+    seq().set (row, st);
+    ensureLength (row);
     changed();
 }

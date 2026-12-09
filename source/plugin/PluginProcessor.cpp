@@ -371,7 +371,7 @@ bool OutsiderProcessor::applyState (ValueTree state)
         state.removeChild (seqs, nullptr);
     }
     // only parameters go into the APVTS
-    for (auto* key : { "program", "uiScale", "userPreset", "presetName", "category" })
+    for (auto* key : { "program", "uiScale", "hexView", "userPreset", "presetName", "category" })
         state.removeProperty (key, nullptr);
     // older presets/projects lack newer parameters: give those their default
     for (auto* param : getParameters())
@@ -395,6 +395,7 @@ void OutsiderProcessor::getStateInformation (MemoryBlock& destData)
     state.setProperty ("program", currentProgram, nullptr);
     state.setProperty ("userPreset", currentUserPreset, nullptr);
     state.setProperty ("uiScale", uiScale, nullptr);
+    state.setProperty ("hexView", hexView, nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -411,6 +412,7 @@ void OutsiderProcessor::setStateInformation (const void* data, int sizeInBytes)
     currentProgram    = state.getProperty ("program", 0);
     currentUserPreset = state.getProperty ("userPreset", String()).toString();
     uiScale = (float) (double) state.getProperty ("uiScale", 0.85);
+    hexView = (bool) state.getProperty ("hexView", false);
     applyState (state);
 }
 

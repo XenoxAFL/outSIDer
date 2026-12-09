@@ -67,6 +67,8 @@ After a push, open the repository on GitHub → **Actions** → the latest run �
 | **R / S** | Ring modulation / hard sync by the source voice (voice 1 ← 3, 2 ← 1, 3 ← 2) |
 | **A** | Absolute note: fixed pitch regardless of the key played (for drums) |
 
+**Hex view:** the *Hex view* switch below the sequencer shows the WAVE column as the SID control byte ($D404), the way trackers do: waveform in the first digit (1 = triangle, 2 = saw, 4 = pulse, 8 = noise, 3/5/6/7 = combined waveforms, 0 = off), ring, sync and gate in the second (4, 2, 1). So `41` is pulse with gate, `81` noise with gate, `15` triangle with ring modulation. Click a value to type a new one.
+
 Dragging over several rows in the flag columns (G, R, S, A) paints them. **Length** and **Speed** in the column header respond to dragging or the mouse wheel. **···** opens templates (arps, sounds, drums) as well as copy, paste and clear.
 
 Resize the window from the bottom-right corner; the size is saved with your project.

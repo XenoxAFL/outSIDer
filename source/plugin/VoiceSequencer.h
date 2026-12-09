@@ -46,6 +46,9 @@ private:
     void changed();
     void showMenu();
     void showWaveMenu (int row);
+    void beginHexEdit (int row);
+    void commitHexEdit();
+    bool hex() const { return proc.hexView; }
     void applyTemplate (int id);
 
     OutsiderProcessor& proc;
@@ -59,6 +62,8 @@ private:
     juce::TextButton menuButton;
 
     bool selected = false, linked = false;
+    juce::TextEditor hexEditor;
+    int hexRow = -1;
     int playStep = -1;
     bool playActive = false;
     int firstRow = 0;

@@ -48,6 +48,13 @@ inline const std::array<WaveChoice, 9>& waveChoices()
     return c;
 }
 
+inline bool isValidWave (uint8_t bits)
+{
+    for (const auto& c : waveChoices())
+        if (c.bits == bits) return true;
+    return false;
+}
+
 inline int waveChoiceIndex (uint8_t bits)
 {
     const auto& c = waveChoices();
@@ -67,6 +74,21 @@ struct Step
     bool    sync    = false;     // hard sync
     bool    absNote = false;     // note is absolute (MIDI note) instead of relative
     int8_t  note    = 0;         // relative: -48..+48 semitones, absolute: 0..127
+
+    // the SID control register byte ($D404) as shown in trackers: waveform in the
+    // upper nibble, then test (unused here), ring, sync and gate
+    uint8_t controlByte() const noexcept
+    {
+        return (uint8_t) (((wave & 0x0f) << 4) | (ring ? 0x04 : 0) | (sync ? 0x02 : 0) | (gate ? 0x01 : 0));
+    }
+
+    void setControlByte (uint8_t b) noexcept
+    {
+        wave = (uint8_t) (b >> 4);
+        ring = (b & 0x04) != 0;
+        sync = (b & 0x02) != 0;
+        gate = (b & 0x01) != 0;
+    }
 
     uint32_t pack() const noexcept
     {

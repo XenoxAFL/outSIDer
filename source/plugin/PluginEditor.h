@@ -81,6 +81,7 @@ private:
     PanelBox seqPanel;
     std::unique_ptr<VoiceSequencer> sequencers[3];
     juce::Label hint;
+    juce::ToggleButton hexSwitch;
 
     CreditsOverlay credits;
 

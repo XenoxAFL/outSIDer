@@ -102,6 +102,7 @@ public:
     std::atomic<int> sequenceGeneration { 0 };
 
     float uiScale = 0.85f;   // editor size, saved with the state
+    bool  hexView = false;   // sequencer shows the control byte in hex, saved with the state
 
     // MIDI from the on-screen keyboard
     juce::MidiKeyboardState keyboardState;

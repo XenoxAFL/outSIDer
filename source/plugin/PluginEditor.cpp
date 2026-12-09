@@ -144,6 +144,16 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     hint.setJustificationType (Justification::centredLeft);
     addAndMakeVisible (hint);
 
+    hexSwitch.setButtonText ("Hex view");
+    hexSwitch.setTooltip (U ("Show the WAVE column as the SID control byte in hex, like in a tracker (41 = pulse + gate)"));
+    hexSwitch.setToggleState (proc.hexView, dontSendNotification);
+    hexSwitch.onClick = [this]
+    {
+        proc.hexView = hexSwitch.getToggleState();
+        for (auto& sq : sequencers) sq->repaint();
+    };
+    addAndMakeVisible (hexSwitch);
+
     addChildComponent (credits);
     browser.toFront (false);
     saveOverlay.toFront (false);
@@ -274,6 +284,11 @@ void MainView::timerCallback()
         seenGeneration = proc.sequenceGeneration.load();
         for (auto& sq : sequencers) sq->refresh();
     }
+    if (hexSwitch.getToggleState() != proc.hexView)
+    {
+        hexSwitch.setToggleState (proc.hexView, dontSendNotification);
+        for (auto& sq : sequencers) sq->repaint();
+    }
     if (proc.presetListGeneration.load() != seenPresetList)
         rebuildPresetList();
     if (const int id = currentPresetId(); id != seenPresetId)
@@ -371,7 +386,11 @@ void MainView::resized()
     // ---- sequencer
     seqPanel.setBounds (24, py + ph + 8, designW - 48, designH - (py + ph + 8) - 18);
     auto inner = seqPanel.getBounds().reduced (20, 16);
-    hint.setBounds (inner.removeFromBottom (20));
+    {
+        auto bottom = inner.removeFromBottom (24);
+        hexSwitch.setBounds (bottom.removeFromRight (130));
+        hint.setBounds (bottom);
+    }
     inner.removeFromBottom (6);
     const int gap = 22;
     const int w = (inner.getWidth() - 2 * gap) / 3;
