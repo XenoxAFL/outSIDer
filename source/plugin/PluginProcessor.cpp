@@ -9,14 +9,14 @@ using namespace juce;
 
 namespace
 {
-    const char* globalIds[23] = {
+    const char* globalIds[24] = {
         ids::mode, ids::link, ids::legato, ids::arpSpeed, ids::chip, ids::clock, ids::tickMul,
         ids::filterChar, ids::cutoff, ids::resonance, ids::lp, ids::bp, ids::hp, ids::fSweep,
         ids::volume, ids::hardRestart, ids::bendRange, ids::gain,
-        ids::fEnvA, ids::fEnvD, ids::fEnvS, ids::fEnvR, ids::fEnvAmt };
+        ids::fEnvA, ids::fEnvD, ids::fEnvS, ids::fEnvR, ids::fEnvAmt, ids::origNoise };
 
     enum G { gMode, gLink, gLegato, gArp, gChip, gClock, gTick, gFChar, gCut, gRes, gLp, gBp, gHp,
-             gSweep, gVol, gHR, gBend, gGain, gEnvA, gEnvD, gEnvS, gEnvR, gEnvAmt };
+             gSweep, gVol, gHR, gBend, gGain, gEnvA, gEnvD, gEnvS, gEnvR, gEnvAmt, gOrigNoise };
     enum V { vOn, vAtk, vDec, vSus, vRel, vTrans, vDetune, vFilter, vPwStart, vPwMode, vPwSpeed,
              vPwMin, vPwMax, vVibDepth, vVibSpeed, vVibDelay, vGlide, vSeqSpeed };
 
@@ -81,6 +81,7 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
     group->addChild (intP    (ids::fEnvD, "Filter Env Decay", 0, 15, 8,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
     group->addChild (intP    (ids::fEnvS, "Filter Env Sustain", 0, 15, 0));
     group->addChild (intP    (ids::fEnvR, "Filter Env Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+    group->addChild (boolP   (ids::origNoise, "Original SID Noise", false));
     group->addChild (intP    (ids::fEnvAmt, "Filter Env Amount", -2047, 2047, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
     layout.add (std::move (group));
 
@@ -115,7 +116,7 @@ OutsiderProcessor::OutsiderProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "OUTSIDER", createLayout())
 {
-    for (int i = 0; i < 23; ++i)
+    for (int i = 0; i < 24; ++i)
         gp[i] = apvts.getRawParameterValue (globalIds[i]);
 
     for (int v = 0; v < bk::kNumVoices; ++v)
@@ -165,6 +166,7 @@ bk::Patch OutsiderProcessor::currentPatch() const
     g.fEnvSustain = i (gp[gEnvS]);
     g.fEnvRelease = i (gp[gEnvR]);
     g.fEnvAmount  = i (gp[gEnvAmt]);
+    g.origNoise   = b (gp[gOrigNoise]);
 
     for (int v = 0; v < bk::kNumVoices; ++v)
     {
@@ -493,7 +495,12 @@ bool OutsiderProcessor::loadUserPreset (const File& file)
 {
     auto xml = XmlDocument::parse (file);
     if (xml == nullptr) return false;
+
+    // "Original SID noise" is a personal preference, not part of a sound
+    auto* noiseParam = apvts.getParameter (ids::origNoise);
+    const float keepNoise = noiseParam->getValue();
     if (! applyState (ValueTree::fromXml (*xml))) return false;
+    noiseParam->setValueNotifyingHost (keepNoise);
     currentUserPreset = file.getFileNameWithoutExtension();
     return true;
 }

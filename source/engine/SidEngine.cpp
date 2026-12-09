@@ -42,8 +42,22 @@ void SidEngine::prepare (double newSampleRate)
         sid = std::make_unique<reSIDfp::residfp>();
 
     chipFilterChar = -1.0f;
+    chipNoiseLevel = -1;
     applyChipSettings();
     reset();
+    settle (0.6);    // power-on DC thump dies away before anything is heard
+}
+
+void SidEngine::settle (double seconds)
+{
+    if (sid == nullptr) return;
+    int64_t cycles = (int64_t) (seconds * clockHz);
+    while (cycles > 0)
+    {
+        const int chunk = (int) std::min<int64_t> (cycles, kMaxChunk);
+        sid->clock ((unsigned int) chunk, tmp.data());
+        cycles -= chunk;
+    }
 }
 
 void SidEngine::applyChipSettings()
@@ -80,11 +94,23 @@ void SidEngine::setPatch (const Patch& p)
     if (sid == nullptr) return;
 
     if (chipChanged)
+    {
         applyChipSettings();
+        if (! patch.global.origNoise)
+            settle (0.3);
+    }
     else if (tickChanged)
     {
         const double frameRate = chipNtsc ? 60.0 : 50.0;
         cyclesPerTick = (int) std::lround (clockHz / (frameRate * clampv (patch.global.tickMul, 1, 4)));
+    }
+
+    // background noise of the analog chip: reSIDfp level 5 = authentic, 1 = nearly silent
+    // (level 0 is avoided: its noise generator setup is undefined)
+    if (const int lvl = patch.global.origNoise ? 5 : 1; lvl != chipNoiseLevel)
+    {
+        chipNoiseLevel = lvl;
+        sid->noiseLevel (lvl);
     }
 
     if (patch.global.filterChar != chipFilterChar || chipChanged)
@@ -464,7 +490,28 @@ void SidEngine::writeVoice (int v)
     if (st.ring) ctrl |= 0x04;
     if (st.sync) ctrl |= 0x02;
     if (gate)    ctrl |= 0x01;
-    vc.ctrl = ctrl;
+
+    // clean mode: once a released note has fully died away, stop its oscillator
+    // with the test bit, so no tone leaks through the chip's output
+    if (gate)
+    {
+        vc.gateOffAt = -1;
+        vc.parked = false;
+    }
+    else if (vc.gateOffAt < 0)
+        vc.gateOffAt = now;
+
+    if (! gate && ! vc.parked && ! patch.global.origNoise && vc.gateOffAt >= 0)
+    {
+        static const int releaseMs[16] = { 6, 24, 48, 72, 114, 168, 204, 240, 300, 750, 1500, 2400, 3000, 9000, 15000, 24000 };
+        const double ms = releaseMs[clampv (in.release, 0, 15)] * 1.5 + 30.0;
+        if ((double) (now - vc.gateOffAt) > ms * 0.001 * clockHz)
+            vc.parked = true;
+    }
+    if (vc.parked && ! patch.global.origNoise)
+        ctrl = 0x08;
+    else
+        vc.ctrl = ctrl;
 
     write (base + 0, (uint8_t) (reg & 0xff));
     write (base + 1, (uint8_t) (reg >> 8));

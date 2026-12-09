@@ -75,6 +75,8 @@ private:
     Caption filterEnvCap;
     Knob fEnvA { "Attack" }, fEnvD { "Decay" }, fEnvS { "Sustain" }, fEnvR { "Release" }, fEnvAmt { "Amount" };
     PanelBox outPanel;
+    juce::ToggleButton noiseSwitch;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> noiseAtt;
     Knob volume { "Volume" }, gain { "Output" }, arpSpeed { "Arp Speed" }, bend { "Bend" };
 
     // sequencer

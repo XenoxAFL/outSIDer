@@ -71,6 +71,8 @@ After a push, open the repository on GitHub → **Actions** → the latest run �
 
 Dragging over several rows in the flag columns (G, R, S, A) paints them. **Length** and **Speed** in the column header respond to dragging or the mouse wheel. **···** opens templates (arps, sounds, drums) as well as copy, paste and clear.
 
+**Orig. noise** (Global panel): off by default for a calm sound in the DAW. Off stops the oscillators of notes that have fully died away (a real SID keeps leaking a faint tone), turns the emulated analog background hiss down to digital silence and lets the chip settle quietly on load. Switch it on for the authentic chip behaviour. The setting is saved with your project but not with presets.
+
 Resize the window from the bottom-right corner; the size is saved with your project.
 
 **Presets:** click the preset name to open the preset browser: categories on the left, All / Factory / User and search on top. A click loads a preset, a double-click loads it and closes the browser. To save your own sound, click the disk icon, enter a name, pick a category and press Save. Your presets show up in the browser with a USER tag (hover one to delete it), and the ‹ › buttons step through them too. They are stored as files in `~/Library/Audio/Presets/Particular-Sound/outSIDer/`, so you can back them up or share them with other outSIDer users. **Show folder** in the save dialog opens that folder.

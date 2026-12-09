@@ -183,6 +183,7 @@ struct Global
     HardRestart hardRestart = HardRestart::Short;
     int         bendRange   = 2;       // semitones
     float       outputGainDb = 0.0f;
+    bool        origNoise = false;     // false: stop idle oscillators (no bleed) and settle the chip quietly
 };
 
 struct Patch

@@ -36,6 +36,7 @@ namespace ids
     inline constexpr const char* fEnvS       = "fEnvS";
     inline constexpr const char* fEnvR       = "fEnvR";
     inline constexpr const char* fEnvAmt     = "fEnvAmt";
+    inline constexpr const char* origNoise   = "origNoise";
 
     // per voice – used as "v1_atk" etc.
     inline const juce::StringArray voiceParams {
@@ -119,7 +120,7 @@ private:
     // cached raw parameter pointers
     struct VoiceParams { std::array<std::atomic<float>*, 18> p {}; };
     std::array<VoiceParams, bk::kNumVoices> vp;
-    std::atomic<float>* gp[23] {};
+    std::atomic<float>* gp[24] {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OutsiderProcessor)
 };

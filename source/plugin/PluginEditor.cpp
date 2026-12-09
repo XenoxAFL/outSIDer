@@ -130,6 +130,12 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     character.slider.setTooltip (U ("Filter curve: every real 6581 sounds different (0 = dark, 1 = bright)"));
     volume.slider.setTooltip (U ("SID master volume ($D418)"));
 
+    noiseSwitch.setButtonText ("Orig. noise");
+    noiseSwitch.setTooltip (U ("On: authentic SID behaviour – released notes keep leaking a faint tone, chip changes thump. "
+                               "Off: idle oscillators are stopped and the chip settles quietly, for a calmer sound in the DAW"));
+    noiseAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (s, ids::origNoise, noiseSwitch);
+    addAndMakeVisible (noiseSwitch);
+
     // ---------------------------------------------------------------- sequencer
     addAndMakeVisible (seqPanel);
     for (int v = 0; v < 3; ++v)
@@ -382,6 +388,7 @@ void MainView::resized()
     outCap.setBounds (outPanel.getX() + 22, py + 16, 120, 30);
     knobRow ({ &volume, &gain }, ox, py + 82);
     knobRow ({ &arpSpeed, &bend }, ox, py + 204);
+    noiseSwitch.setBounds (outPanel.getX() + 18, py + 174, outPanel.getWidth() - 30, 28);
 
     // ---- sequencer
     seqPanel.setBounds (24, py + ph + 8, designW - 48, designH - (py + ph + 8) - 18);

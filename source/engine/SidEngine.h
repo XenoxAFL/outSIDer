@@ -69,6 +69,8 @@ private:
         int64_t nextTick    = 0;        // cycle of the next tick
         int64_t startAt     = -1;       // pending (hard restart) start cycle
         bool    releaseAfterStart = false; // key released before the (hard restart) start
+        int64_t gateOffAt   = -1;       // cycle the gate went off (for parking)
+        bool    parked      = false;    // oscillator stopped with the test bit (clean mode)
         uint8_t ctrl        = 0;
         uint64_t age        = 0;        // for voice stealing
     };
@@ -89,6 +91,7 @@ private:
     void write (int reg, uint8_t value);
 
     void applyChipSettings();
+    void settle (double seconds);       // run the chip silently so DC steps die away
 
     std::unique_ptr<reSIDfp::residfp> sid;
     const std::array<Sequence, kNumVoices>* sequences = nullptr;
@@ -96,6 +99,7 @@ private:
     Patch  patch;
     bool   chipIs6581 = true, chipNtsc = false;
     float  chipFilterChar = -1.0f;
+    int    chipNoiseLevel = -1;
 
     double sampleRate     = 44100.0;
     double clockHz        = 985248.0;
