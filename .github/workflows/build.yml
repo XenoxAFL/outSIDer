@@ -2,8 +2,8 @@
 # Standalone; universal binary for Apple Silicon and Intel).
 # The finished plugins appear as downloadable "artifacts" on the run's page
 # (GitHub → Actions → the run → section "Artifacts").
-# Pushing a version tag such as v0.3.0 also publishes a public GitHub Release
-# with both packages as downloads.
+# Publishing a GitHub Release with a version tag such as v0.3.0 (or pushing
+# such a tag) builds both packages again and attaches them to the release.
 
 name: Build
 
@@ -92,8 +92,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "dist/outSIDer-${GITHUB_REF_NAME}-Windows.zip" \
-            "dist/outSIDer-${GITHUB_REF_NAME}-macOS.zip" \
-            --title "outSIDer ${GITHUB_REF_NAME}" \
-            --notes-file RELEASE_NOTES.md
+          files="dist/outSIDer-${GITHUB_REF_NAME}-Windows.zip dist/outSIDer-${GITHUB_REF_NAME}-macOS.zip"
+          # release created by hand on github.com: just attach the packages
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $files \
+              --title "outSIDer ${GITHUB_REF_NAME}" --notes-file RELEASE_NOTES.md
+          fi
