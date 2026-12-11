@@ -5,6 +5,10 @@
 
 Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, typed values in units, sequencer scrollbar and calm touchpad scrolling, host tempo sync, pulse/filter tables, GoatTracker/SID-Wizard instrument import.
 
+## Next build
+
+- **Version number in the GUI:** next to the outSIDer logo text in the main window and in the credits overlay (e.g. "v0.6.0"), smaller and darker than the name so it stays in the background. Taken from the CMake project version, so it updates by itself.
+
 ## Ideas (to evaluate first)
 
 - **Instrument switching via MIDI Program Change** (next release after 0.6.0, agreed): the C64 groove of bass and snare alternating in one track.
