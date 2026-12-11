@@ -70,6 +70,32 @@ VoiceSequencer::VoiceSequencer (OutsiderProcessor& p, int v) : proc (p), voice (
     hexEditor.onEscapeKey = [this] { hexRow = -1; hexEditor.setVisible (false); };
     addChildComponent (hexEditor);
 
+    valueEditor.setFont (fonts::get (12.5f, fonts::Weight::Bold, 0.06f));
+    valueEditor.setJustification (Justification::centred);
+    valueEditor.setInputRestrictions (8, "0123456789abcdefABCDEF.,%-");
+    valueEditor.setColour (TextEditor::backgroundColourId, colours::pillOn);
+    valueEditor.setColour (TextEditor::outlineColourId, colours::accent);
+    valueEditor.setColour (TextEditor::focusedOutlineColourId, colours::accent);
+    valueEditor.setColour (TextEditor::textColourId, colours::text);
+    valueEditor.setIndents (0, 0);
+    valueEditor.setBorder ({});
+    valueEditor.onReturnKey = [this] { commitValueEdit(); };
+    valueEditor.onFocusLost = [this] { commitValueEdit(); };
+    valueEditor.onEscapeKey = [this] { valueRow = -1; valueEditor.setVisible (false); };
+    addChildComponent (valueEditor);
+
+    viewTabs.setSelected (ViewWave);
+    viewTabs.setTooltip (U ("WAVE: waveform and notes · PULSE: pulse width per step · FILTER: cutoff per step (\"--\" = no change)"));
+    viewTabs.onClick = [this] (int i)
+    {
+        view = i;
+        viewTabs.setSelected (i);
+        hexEditor.setVisible (false);  hexRow = -1;
+        valueEditor.setVisible (false); valueRow = -1;
+        repaint();
+    };
+    addAndMakeVisible (viewTabs);
+
     refresh();
 }
 
@@ -113,6 +139,8 @@ void VoiceSequencer::resized()
     auto r = getLocalBounds();
     auto top = r.removeFromTop (28);
     onSwitch.setBounds (top.removeFromRight (44).withSizeKeepingCentre (44, 24));
+    top.removeFromRight (10);
+    viewTabs.setBounds (top.withTrimmedLeft (100).withSizeKeepingCentre (jmin (210, top.getWidth() - 100), 24));
 
     auto row2 = getLocalBounds().withTop (36).withHeight (28);
     const int gap = 6;
@@ -134,12 +162,14 @@ Rectangle<int> VoiceSequencer::gridArea() const
 Rectangle<int> VoiceSequencer::colBounds (Col c) const
 {
     const auto g = gridArea();
-    const int W = g.getWidth();
+    const int W = g.getWidth() - scrollBarW;   // the scrollbar sits on the right
     const int num = 34, loop = 20, wave = 76, note = 76;
     const int flagsW = W - (num + loop + wave + note + 12);
     const int fw = flagsW / 4;
     int x[] = { 0, num, num + loop + 4, num + loop + wave + 8, num + loop + wave + note + 12, 0, 0, 0, W };
     x[5] = x[4] + fw; x[6] = x[5] + fw; x[7] = x[6] + fw;
+    if (c == ColValue)
+        return { g.getX() + x[3], g.getY(), W - x[3], g.getHeight() };
     const int i = (int) c;
     const int w = (c == ColWave ? wave : c == ColNote ? note : c == ColLoop ? loop : c == ColNum ? num : (c == ColAbs ? W - x[7] : fw));
     return { g.getX() + x[i], g.getY(), w, g.getHeight() };
@@ -162,6 +192,17 @@ int VoiceSequencer::rowAt (int y) const
 
 VoiceSequencer::Col VoiceSequencer::colAt (int x) const
 {
+    if (view != ViewWave)
+    {
+        // pulse / filter table: # and L as usual, the rest is the value column
+        for (Col c : { ColNum, ColLoop })
+        {
+            const auto b = colBounds (c);
+            if (x >= b.getX() && x < b.getRight()) return c;
+        }
+        const auto v = colBounds (ColValue);
+        return (x >= v.getX() && x < v.getRight()) ? ColValue : ColNone;
+    }
     for (int c = ColNum; c <= ColAbs; ++c)
     {
         const auto b = colBounds ((Col) c);
@@ -206,6 +247,7 @@ void VoiceSequencer::paint (Graphics& g)
     g.setColour (faint.brighter (0.3f));
     for (int c = ColNum; c <= ColAbs; ++c)
     {
+        if (view != ViewWave && c > ColLoop) break;
         auto b = colBounds ((Col) c).withHeight (colHeadH).withY (ga.getY() + 2);
         String h = heads[c];
         if (c == ColRing) h = String ("R") + srcName (voice);
@@ -213,6 +255,9 @@ void VoiceSequencer::paint (Graphics& g)
         if (c == ColWave && hex()) h = "CTRL";
         g.drawText (h, b, Justification::centred, false);
     }
+    if (view != ViewWave)
+        g.drawText (view == ViewPulse ? "PULSE WIDTH" : "CUTOFF",
+                    colBounds (ColValue).withHeight (colHeadH).withY (ga.getY() + 2), Justification::centred, false);
 
     const int len  = jlimit (1, bk::kMaxSteps, seq().length.load());
     const int loop = seq().loop.load();
@@ -267,6 +312,25 @@ void VoiceSequencer::paint (Graphics& g)
             }
         }
 
+        if (view != ViewWave)
+        {
+            // pulse / filter table: value as a bar plus text, "--" = no change
+            const int v = tableValue (row);
+            const auto vb = colBounds (ColValue).withY (rr.getY()).withHeight (rowH).reduced (8, 4);
+            if (v >= 0)
+            {
+                auto bar = vb.toFloat();
+                g.setColour (Colours::white.withAlpha (inSeq ? 0.05f : 0.02f));
+                g.fillRoundedRectangle (bar, 2.0f);
+                g.setColour ((row == hoverRow && hoverCol == ColValue ? accentHi : accent).withAlpha (inSeq ? 0.45f : 0.18f));
+                g.fillRoundedRectangle (bar.withWidth (jmax (2.0f, bar.getWidth() * (float) v / (float) tableMax())), 2.0f);
+            }
+            g.setFont (fonts::get (11.5f, fonts::Weight::SemiBold, 0.06f));
+            g.setColour (v < 0 ? faint : tc);
+            g.drawText (v < 0 ? String ("--") : tableText (v), vb, Justification::centred, false);
+        }
+        else
+        {
         // wave
         {
             const int ci = bk::waveChoiceIndex (st.wave);
@@ -307,6 +371,7 @@ void VoiceSequencer::paint (Graphics& g)
             g.setColour (inSeq ? c : c.withMultipliedAlpha (0.35f));
             g.fillRoundedRectangle (dot, 2.0f);
         }
+        }
 
         // end of sequence
         if (row == len - 1)
@@ -316,15 +381,38 @@ void VoiceSequencer::paint (Graphics& g)
         }
     }
 
-    // scroll indicator
+    // scrollbar: a slim track with a thumb you can grab
     if (rows < bk::kMaxSteps)
     {
-        const auto body = ga.withTrimmedTop (colHeadH).reduced (0, 4);
-        const float h = body.getHeight() * (float) rows / (float) bk::kMaxSteps;
-        const float y = body.getY() + body.getHeight() * (float) firstRow / (float) bk::kMaxSteps;
-        g.setColour (Colours::white.withAlpha (0.12f));
-        g.fillRoundedRectangle ((float) body.getRight() - 4.0f, y, 2.5f, h, 1.0f);
+        auto track = scrollTrack().toFloat();
+        g.setColour (Colours::white.withAlpha (0.04f));
+        g.fillRoundedRectangle (track.reduced (3.0f, 0.0f), 3.0f);
+        auto thumb = scrollThumb().toFloat().reduced (hoverScroll || draggingScroll ? 2.0f : 3.0f, 0.0f);
+        g.setColour (draggingScroll ? accent.withAlpha (0.8f) : Colours::white.withAlpha (hoverScroll ? 0.35f : 0.18f));
+        g.fillRoundedRectangle (thumb, thumb.getWidth() / 2);
     }
+}
+
+Rectangle<int> VoiceSequencer::scrollTrack() const
+{
+    const auto ga = gridArea();
+    return { ga.getRight() - scrollBarW, ga.getY() + colHeadH + 2, scrollBarW, ga.getHeight() - colHeadH - 6 };
+}
+
+Rectangle<int> VoiceSequencer::scrollThumb() const
+{
+    const auto t = scrollTrack();
+    const int rows = visibleRows();
+    const int h = jmax (20, t.getHeight() * rows / bk::kMaxSteps);
+    const int range = jmax (1, bk::kMaxSteps - rows);
+    const int y = t.getY() + (t.getHeight() - h) * firstRow / range;
+    return { t.getX(), y, t.getWidth(), h };
+}
+
+void VoiceSequencer::scrollTo (int row)
+{
+    const int r = jlimit (0, jmax (0, bk::kMaxSteps - visibleRows()), row);
+    if (r != firstRow) { firstRow = r; repaint(); }
 }
 
 // ---------------------------------------------------------------------------
@@ -343,6 +431,17 @@ void VoiceSequencer::mouseDown (const MouseEvent& e)
 
     dragCol = ColNone;
     dragMoved = false;
+
+    // scrollbar: grab the thumb, or click the track to jump there
+    if (visibleRows() < bk::kMaxSteps && scrollTrack().expanded (0, 2).contains (e.getPosition()))
+    {
+        const auto thumb = scrollThumb();
+        draggingScroll = true;
+        scrollGrabOffset = thumb.contains (e.getPosition()) ? e.y - thumb.getY() : thumb.getHeight() / 2;
+        mouseDrag (e);
+        return;
+    }
+
     const int row = rowAt (e.y);
     if (row < 0) return;
     const Col col = colAt (e.x);
@@ -377,12 +476,26 @@ void VoiceSequencer::mouseDown (const MouseEvent& e)
             mouseDrag (e);
             break;
         }
+        case ColValue:
+            if (e.mods.isPopupMenu() || e.mods.isAltDown()) { setTableValue (row, -1); ensureLength (row); changed(); dragCol = ColNone; return; }
+            mouseDrag (e);
+            break;
         case ColNone: break;
     }
 }
 
 void VoiceSequencer::mouseDrag (const MouseEvent& e)
 {
+    if (draggingScroll)
+    {
+        const auto t = scrollTrack();
+        const int h = scrollThumb().getHeight();
+        const int range = jmax (1, bk::kMaxSteps - visibleRows());
+        const float p = (float) (e.y - scrollGrabOffset - t.getY()) / (float) jmax (1, t.getHeight() - h);
+        scrollTo (roundToInt (jlimit (0.0f, 1.0f, p) * range));
+        repaint();
+        return;
+    }
     if (linked || dragCol == ColNone) return;
     const int dy = e.getDistanceFromDragStartY();
     if (std::abs (dy) > 3) dragMoved = true;
@@ -438,10 +551,25 @@ void VoiceSequencer::mouseDrag (const MouseEvent& e)
                             st.note = (int8_t) (paintValue ? jlimit (0, 127, 60 + st.note) : jlimit (-48, 48, st.note - 60));
                         st.absNote = paintValue;
                         break;
-                    case ColNum: case ColLoop: case ColWave: case ColNote: case ColNone: break;
+                    case ColNum: case ColLoop: case ColWave: case ColNote: case ColNone: case ColValue: break;
                 }
                 seq().set (k, st);
             }
+            lastPaintRow = row;
+            changed();
+            break;
+        }
+        case ColValue:
+        {
+            // draw the table: the x position sets the value, dragging across rows paints them
+            const int row = rowAt (jlimit (gridArea().getY() + colHeadH, getHeight() - 1, e.y));
+            if (row < 0) return;
+            const auto vb = colBounds (ColValue).reduced (8, 0);
+            const float p = jlimit (0.0f, 1.0f, (float) (e.x - vb.getX()) / (float) jmax (1, vb.getWidth()));
+            const int v = roundToInt (p * (float) tableMax());
+            for (int k = jmin (row, lastPaintRow); k <= jmax (row, lastPaintRow); ++k)
+                setTableValue (k, v);
+            ensureLength (jmax (row, lastPaintRow));
             lastPaintRow = row;
             changed();
             break;
@@ -452,6 +580,7 @@ void VoiceSequencer::mouseDrag (const MouseEvent& e)
 
 void VoiceSequencer::mouseUp (const MouseEvent& e)
 {
+    if (draggingScroll) { draggingScroll = false; repaint(); return; }
     if (! linked && dragCol == ColWave && ! dragMoved && ! e.mods.isPopupMenu())
     {
         if (hex()) beginHexEdit (dragRow);
@@ -464,6 +593,7 @@ void VoiceSequencer::mouseDoubleClick (const MouseEvent& e)
 {
     if (linked) return;
     const int row = rowAt (e.y);
+    if (row >= 0 && colAt (e.x) == ColValue) { beginValueEdit (row); return; }
     if (row < 0 || colAt (e.x) != ColNote) return;
     auto st = seq().get (row);
     st.note = (int8_t) (st.absNote ? 60 : 0);
@@ -474,12 +604,35 @@ void VoiceSequencer::mouseDoubleClick (const MouseEvent& e)
 void VoiceSequencer::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 {
     if (linked) return;
-    const int dir = (w.deltaY + w.deltaX) > 0 ? 1 : -1;
+    // A mouse wheel sends one event per notch; a touchpad sends many tiny ones.
+    // Small deltas are collected until they add up to one row / one value step.
+    const float d = w.deltaY + w.deltaX;
     const int row = rowAt (e.y);
     const Col col = colAt (e.x);
+    const bool editing = row >= 0 && (col == ColWave || col == ColNote || col == ColValue) && ! scrollTrack().contains (e.getPosition());
 
-    if (row >= 0 && (col == ColWave || col == ColNote))
+    auto steps = [&w, d] (float& accum, float perStep)
     {
+        if (! w.isSmooth) { accum = 0.0f; return d > 0 ? 1 : (d < 0 ? -1 : 0); }
+        accum += d;
+        const int n = (int) (accum / perStep);
+        accum -= (float) n * perStep;
+        return n;
+    };
+
+    if (editing)
+    {
+        const int dir = steps (editWheelAccum, 0.12f);
+        if (dir == 0) return;
+        if (col == ColValue)
+        {
+            const int cur = tableValue (row);
+            const int stepSize = view == ViewPulse ? 41 : 16;   // about 1 % per step
+            setTableValue (row, jlimit (0, tableMax(), (cur < 0 ? tableDefault() : cur) + dir * stepSize));
+            ensureLength (row);
+            changed();
+            return;
+        }
         auto st = seq().get (row);
         if (col == ColWave)
         {
@@ -494,8 +647,8 @@ void VoiceSequencer::mouseWheelMove (const MouseEvent& e, const MouseWheelDetail
         return;
     }
 
-    firstRow = jlimit (0, jmax (0, bk::kMaxSteps - visibleRows()), firstRow - dir * 2);
-    repaint();
+    const int n = steps (wheelAccum, 0.05f);
+    if (n != 0) scrollTo (firstRow - n);
 }
 
 void VoiceSequencer::paintOverChildren (Graphics& g)
@@ -567,7 +720,8 @@ void VoiceSequencer::mouseMove (const MouseEvent& e)
     const int row = rowAt (e.y);
     const Col col = row >= 0 ? colAt (e.x) : ColNone;
     mousePos = e.getPosition();
-    if (col == ColWave) repaint();
+    if (col == ColWave || col == ColValue) repaint();
+    if (const bool hs = scrollTrack().contains (e.getPosition()); hs != hoverScroll) { hoverScroll = hs; repaint(); }
     if (row != hoverRow || col != hoverCol)
     {
         hoverRow = row;
@@ -583,7 +737,11 @@ void VoiceSequencer::mouseMove (const MouseEvent& e)
             "Hard sync to the source voice",
             "Absolute note: fixed pitch regardless of the key played (drums)",
             "" };
-        String h = U (hints[(int) col]);
+        String h = col == ColValue ? String() : U (hints[jmin ((int) col, 8)]);
+        if (col == ColValue)
+            h = U (view == ViewPulse
+                     ? "Pulse width for this step · click/drag: draw · wheel: fine · double-click: type · right-click: clear (--)"
+                     : "Filter cutoff for this step · click/drag: draw · wheel: fine · double-click: type · right-click: clear (--)");
         if (col == ColWave && hex())
             h = U ("Control byte ($D404): click to type hex (e.g. 41 = pulse + gate, 81 = noise + gate) · drag or wheel: waveform");
         if (onHint) onHint (linked ? String() : h);
@@ -592,6 +750,7 @@ void VoiceSequencer::mouseMove (const MouseEvent& e)
 
 void VoiceSequencer::mouseExit (const MouseEvent&)
 {
+    hoverScroll = false;
     hoverRow = -1;
     hoverCol = ColNone;
     if (onHint) onHint ({});
@@ -659,11 +818,14 @@ void VoiceSequencer::showMenu()
     m.addItem (100, "Copy");
     m.addItem (101, "Paste", clipboardValid);
     m.addItem (102, "Clear");
+    m.addSeparator();
+    m.addItem (110, U ("Import instrument…"), onImport != nullptr);
 
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menuButton),
         [safe = Component::SafePointer<VoiceSequencer> (this)] (int r)
         {
             if (safe == nullptr || r <= 0) return;
+            if (r == 110) { if (safe->onImport) safe->onImport (safe->voice); return; }
             if (r == 100) { clipboard = bk::readSequence (safe->seq()); clipboardValid = true; return; }
             if (r == 101) { if (clipboardValid) bk::writeSequence (safe->seq(), clipboard); safe->changed(); return; }
             if (r == 102)
@@ -758,6 +920,71 @@ void VoiceSequencer::commitHexEdit()
     auto st = seq().get (row);
     st.setControlByte ((uint8_t) v);
     seq().set (row, st);
+    ensureLength (row);
+    changed();
+}
+
+// ---------------------------------------------------------------------------
+// Pulse / filter tables
+// ---------------------------------------------------------------------------
+int VoiceSequencer::tableValue (int row) const
+{
+    return view == ViewPulse ? seq().getPw (row) : seq().getCutoff (row);
+}
+
+void VoiceSequencer::setTableValue (int row, int v)
+{
+    if (view == ViewPulse) seq().setPw (row, v);
+    else                   seq().setCutoff (row, v);
+}
+
+int VoiceSequencer::tableDefault() const
+{
+    if (view == ViewPulse)
+        return jlimit (0, 4095, (int) std::lround (proc.currentPatch().inst[(size_t) voice].pwStart));
+    return jlimit (0, 2047, proc.currentPatch().global.cutoff);
+}
+
+String VoiceSequencer::tableText (int v) const
+{
+    if (hex())
+        return "$" + String::toHexString (v).paddedLeft ('0', 3).toUpperCase();
+    if (view == ViewPulse)
+        return String (v * 100.0 / 4096.0, 1) + " %";
+    return String (v);
+}
+
+void VoiceSequencer::beginValueEdit (int row)
+{
+    const int r = row - firstRow;
+    if (row < 0 || r < 0 || r >= visibleRows()) return;
+    valueRow = row;
+    const auto vb = colBounds (ColValue).withY (gridArea().getY() + colHeadH + r * rowH).withHeight (rowH);
+    valueEditor.setBounds (vb.withSizeKeepingCentre (90, rowH).expanded (0, 1));
+    const int v = tableValue (row);
+    valueEditor.setText (v < 0 ? String() : tableText (v).upToFirstOccurrenceOf (" ", false, false).removeCharacters ("$"), false);
+    valueEditor.setVisible (true);
+    valueEditor.grabKeyboardFocus();
+    valueEditor.selectAll();
+}
+
+void VoiceSequencer::commitValueEdit()
+{
+    if (valueRow < 0) return;
+    const int row = valueRow;
+    valueRow = -1;
+    valueEditor.setVisible (false);
+
+    const auto t = valueEditor.getText().trim().replaceCharacter (',', '.');
+    int v = -1;   // empty or "-" clears the step
+    if (t.isNotEmpty() && t != "-" && t != "--")
+    {
+        if (hex()) v = t.getHexValue32();
+        else if (view == ViewPulse) v = roundToInt (t.removeCharacters ("%").getDoubleValue() * 4096.0 / 100.0);
+        else v = t.getIntValue();
+        v = jlimit (0, tableMax(), v);
+    }
+    setTableValue (row, v);
     ensureLength (row);
     changed();
 }

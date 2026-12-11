@@ -28,6 +28,7 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
         proc.deleteUserPreset (e.file);
         rebuildPresetList();
     };
+    browser.onImport = [this] { browser.close(); importInstrument (editVoice()); };
     browser.showFolder = []
     {
         auto dir = OutsiderProcessor::userPresetFolder();
@@ -74,8 +75,8 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     modeSeg->setTooltip (U ("Poly: up to 3 notes · Mono: all voices play the same note (layers, sync, ring) · Arp: held chords are arpeggiated"));
     chipSeg->setTooltip (U ("6581: gritty, distorted filter of the original breadbin · 8580: cleaner, C64C"));
     clockSeg->setTooltip (U ("PAL 50 Hz (Europe) or NTSC 60 Hz – changes tick rate and tuning"));
-    tickSeg->setTooltip (U ("Multispeed: how often the player runs per frame"));
-    hrSeg->setTooltip (U ("Resets the envelope before every note · Short = snappy · Long = classic (1 frame)"));
+    tickSeg->setTooltip (U ("Multispeed: how often the player runs per frame · Host: follow the DAW tempo (at 125 BPM exactly like 1x, a 16th note = 6 ticks)"));
+    hrSeg->setTooltip (U ("Resets the envelope before every note · Short = snappy, no delay · Long = classic (1 frame) · 2 Frames = like SID-Wizard HR type 2 – best for drums"));
     for (auto* c : std::initializer_list<Component*> { modeSeg.get(), chipSeg.get(), clockSeg.get(), tickSeg.get(), hrSeg.get(),
                                                        &modeCap, &chipCap, &clockCap, &tickCap, &hrCap, &legatoCap, &legatoSwitch })
         addAndMakeVisible (c);
@@ -143,6 +144,7 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
         sequencers[v] = std::make_unique<VoiceSequencer> (proc, v);
         sequencers[v]->onSelect = [this] (int i) { if (i != selectedVoice) selectVoice (i); };
         sequencers[v]->onHint = [this] (const String& h) { hint.setText (h, dontSendNotification); };
+        sequencers[v]->onImport = [this] (int voice) { importInstrument (voice); };
         addAndMakeVisible (*sequencers[v]);
     }
     hint.setFont (fonts::get (11.5f, fonts::Weight::Medium, 0.03f));
@@ -332,8 +334,8 @@ void MainView::resized()
     globalPanel.setBounds (24, 94, designW - 48, 88);
     {
         struct G { Component* cap; Component* ctl; int w; };
-        G groups[] = { { &modeCap, modeSeg.get(), 230 }, { &chipCap, chipSeg.get(), 150 }, { &clockCap, clockSeg.get(), 150 },
-                       { &tickCap, tickSeg.get(), 210 }, { &hrCap, hrSeg.get(), 220 }, { &legatoCap, &legatoSwitch, 70 } };
+        G groups[] = { { &modeCap, modeSeg.get(), 200 }, { &chipCap, chipSeg.get(), 130 }, { &clockCap, clockSeg.get(), 130 },
+                       { &tickCap, tickSeg.get(), 250 }, { &hrCap, hrSeg.get(), 270 }, { &legatoCap, &legatoSwitch, 70 } };
         int total = 0;
         for (auto& gr : groups) total += gr.w;
         const int gap = (globalPanel.getWidth() - 40 - total) / 5;
@@ -446,4 +448,32 @@ void OutsiderEditor::resized()
     proc.uiScale = scale;
     view.setBounds (0, 0, MainView::designW, MainView::designH);
     view.setTransform (AffineTransform::scale (scale));
+}
+
+// ---------------------------------------------------------------------------
+// Instrument import (GoatTracker / SID-Wizard)
+// ---------------------------------------------------------------------------
+void MainView::importInstrument (int voice)
+{
+    static File lastFolder = File::getSpecialLocation (File::userHomeDirectory);
+    importChooser = std::make_unique<FileChooser> ("Import instrument into voice " + String (voice + 1),
+                                                   lastFolder, "*.ins;*.swi");
+    importChooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
+        [safe = Component::SafePointer<MainView> (this), voice] (const FileChooser& fc)
+        {
+            if (safe == nullptr) return;
+            const auto file = fc.getResult();
+            if (file == File()) return;
+            lastFolder = file.getParentDirectory();
+
+            String info;
+            const auto error = safe->proc.importInstrument (voice, file, info);
+            if (error.isNotEmpty())
+            {
+                AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Import instrument", error);
+                return;
+            }
+            safe->selectVoice (voice);
+            safe->hint.setText (info, dontSendNotification);
+        });
 }

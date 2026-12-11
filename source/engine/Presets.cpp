@@ -13,7 +13,11 @@ void writeSequence (Sequence& dst, const SeqData& src)
 {
     const int n = std::clamp ((int) src.steps.size(), 1, kMaxSteps);
     for (int i = 0; i < kMaxSteps; ++i)
+    {
         dst.set (i, i < (int) src.steps.size() ? src.steps[(size_t) i] : Step());
+        dst.setPw (i, i < (int) src.pw.size() ? src.pw[(size_t) i] : -1);
+        dst.setCutoff (i, i < (int) src.cutoff.size() ? src.cutoff[(size_t) i] : -1);
+    }
     dst.length = n;
     dst.loop   = src.loop < n ? src.loop : -1;
 }
@@ -22,7 +26,12 @@ SeqData readSequence (const Sequence& src)
 {
     SeqData d;
     const int n = std::clamp (src.length.load(), 1, kMaxSteps);
-    for (int i = 0; i < n; ++i) d.steps.push_back (src.get (i));
+    for (int i = 0; i < n; ++i)
+    {
+        d.steps.push_back (src.get (i));
+        d.pw.push_back (src.getPw (i));
+        d.cutoff.push_back (src.getCutoff (i));
+    }
     d.loop = src.loop.load();
     return d;
 }
@@ -217,6 +226,7 @@ namespace
             i = adsr (0, 8, 0, 0);
             p.seq[0] = { { A (N, 84), A (P, 50), A (P, 46), A (T, 42), A (T, 39), A (T, 36),
                            A (T, 34), A (T, 32), A (T, 31) }, -1 };
+            p.patch.global.hardRestart = HardRestart::Long;
             list.push_back (p);
         }
         {
@@ -224,12 +234,14 @@ namespace
             auto& i = p.patch.inst[0];
             i = adsr (0, 8, 0, 0);
             p.seq[0] = { { A (N, 88), A (P, 55), A (P, 52), A (N, 84), A (N, 82), A (N, 80) }, -1 };
+            p.patch.global.hardRestart = HardRestart::Long;
             list.push_back (p);
         }
         {
             auto p = base ("Hi-Hat", "Drums", PlayMode::Mono);
             p.patch.inst[0] = adsr (0, 5, 0, 0);
             p.seq[0] = { { A (N, 110) }, -1 };
+            p.patch.global.hardRestart = HardRestart::Long;
             list.push_back (p);
         }
         {
@@ -238,6 +250,7 @@ namespace
             p.patch.global.linkVoices = true;
             p.patch.inst[0] = adsr (0, 9, 0, 0);
             p.seq[0] = { { S (N, 24), S (T, 0), S (T, -2), S (T, -4), S (T, -6), S (T, -8) }, -1 };
+            p.patch.global.hardRestart = HardRestart::Long;
             list.push_back (p);
         }
 

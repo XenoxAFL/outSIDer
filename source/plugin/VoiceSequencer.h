@@ -22,6 +22,7 @@ public:
 
     std::function<void (int)> onSelect;
     std::function<void (const juce::String&)> onHint;
+    std::function<void (int voice)> onImport;          // "Import instrument..." chosen in the menu
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -35,7 +36,8 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
 
 private:
-    enum Col { ColNum, ColLoop, ColWave, ColNote, ColGate, ColRing, ColSync, ColAbs, ColNone };
+    enum Col { ColNum, ColLoop, ColWave, ColNote, ColGate, ColRing, ColSync, ColAbs, ColNone, ColValue };
+    enum View { ViewWave = 0, ViewPulse = 1, ViewFilter = 2 };
 
     bk::Sequence& seq() const { return proc.sequences[(size_t) voice]; }
     juce::Rectangle<int> gridArea() const;
@@ -48,6 +50,13 @@ private:
     void showMenu();
     void showWaveMenu (int row);
     void beginHexEdit (int row);
+    void beginValueEdit (int row);
+    void commitValueEdit();
+    int  tableValue (int row) const;              // pulse/filter table entry, -1 = none
+    void setTableValue (int row, int v);
+    int  tableDefault() const;                    // value to start from when the step is empty
+    int  tableMax() const { return view == ViewPulse ? 4095 : 2047; }
+    juce::String tableText (int v) const;
     void commitHexEdit();
     bool hex() const { return proc.hexView; }
     void applyTemplate (int id);
@@ -63,13 +72,24 @@ private:
     juce::TextButton menuButton;
 
     bool selected = false, linked = false;
-    juce::TextEditor hexEditor;
-    int hexRow = -1;
+    juce::TextEditor hexEditor, valueEditor;
+    int hexRow = -1, valueRow = -1;
+    Segmented viewTabs { { "WAVE", "PULSE", "FILTER" } };
+    int view = ViewWave;
     int playStep = -1;
     bool playActive = false;
     int firstRow = 0;
     int hoverRow = -1;
-    juce::Point<int> mousePos;      // for the instant hex/name bubble over the WAVE column
+    juce::Point<int> mousePos;
+
+    // scrolling
+    static constexpr int scrollBarW = 12;
+    juce::Rectangle<int> scrollTrack() const;
+    juce::Rectangle<int> scrollThumb() const;
+    void scrollTo (int row);
+    bool draggingScroll = false, hoverScroll = false;
+    int  scrollGrabOffset = 0;
+    float wheelAccum = 0.0f, editWheelAccum = 0.0f;      // for the instant hex/name bubble over the WAVE column
     void paintWaveBubble (juce::Graphics&);
     Col hoverCol = ColNone;
 

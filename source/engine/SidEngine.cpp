@@ -71,8 +71,7 @@ void SidEngine::applyChipSettings()
     sid->setSamplingParameters (clockHz, reSIDfp::RESAMPLE, sampleRate);
     cyclesPerSample = clockHz / sampleRate;
 
-    const double frameRate = chipNtsc ? 60.0 : 50.0;
-    cyclesPerTick = (int) std::lround (clockHz / (frameRate * clampv (patch.global.tickMul, 1, 4)));
+    updateTickRate();
 
     // the model change may have reset internal state – rewrite every register
     shadow.fill (0xff);
@@ -101,8 +100,7 @@ void SidEngine::setPatch (const Patch& p)
     }
     else if (tickChanged)
     {
-        const double frameRate = chipNtsc ? 60.0 : 50.0;
-        cyclesPerTick = (int) std::lround (clockHz / (frameRate * clampv (patch.global.tickMul, 1, 4)));
+        updateTickRate();
     }
 
     // background noise of the analog chip: reSIDfp level 5 = authentic, 1 = nearly silent
@@ -119,6 +117,29 @@ void SidEngine::setPatch (const Patch& p)
         if (chipIs6581) sid->setFilter6581Curve (clampv ((double) chipFilterChar, 0.0, 1.0));
         else            sid->setFilter8580Curve (clampv ((double) chipFilterChar, 0.0, 1.0));
     }
+}
+
+// Player tick length. With "Host", one tick is 1/24 of a quarter note, so at
+// 125 BPM a tick lasts exactly one PAL frame (20 ms) and a 16th note is 6 ticks,
+// the classic tracker speed.
+void SidEngine::updateTickRate()
+{
+    if (patch.global.tickMul >= 5)
+        cyclesPerTick = (int) std::lround (clockHz * 60.0 / (clampv (hostBpm, 20.0, 400.0) * 24.0));
+    else
+    {
+        const double frameRate = chipNtsc ? 60.0 : 50.0;
+        cyclesPerTick = (int) std::lround (clockHz / (frameRate * clampv (patch.global.tickMul, 1, 4)));
+    }
+    cyclesPerTick = std::max (cyclesPerTick, 100);
+}
+
+void SidEngine::setHostTempo (double bpm)
+{
+    if (bpm <= 0.0 || std::abs (bpm - hostBpm) < 1e-6) return;
+    hostBpm = bpm;
+    if (patch.global.tickMul >= 5 && sid != nullptr)
+        updateTickRate();
 }
 
 void SidEngine::reset()
@@ -138,6 +159,7 @@ void SidEngine::reset()
     now = 0;
     nextGlobal = cyclesPerTick;
     filterOffset = 0;
+    seqCutoff = -1;
     fEnvStage = EnvStage::Idle;
     fEnvLevel = 0.0;
     fifoRead = fifoWrite = fifoCount = 0;
@@ -319,12 +341,16 @@ void SidEngine::triggerVoice (int v, int note, bool legato)
             write (base + 4, (uint8_t) ((vc.ctrl & 0xf0) | 0x08)); // test bit: oscillator reset
             delay = 300;
             break;
-        case HardRestart::Long:
+        case HardRestart::Long:        // one video frame, like most C64 players
+        case HardRestart::TwoFrames:   // two frames, like SID-Wizard HR type 2
+        {
             write (base + 5, 0x00);
             write (base + 6, 0x00);
             write (base + 4, (uint8_t) (vc.ctrl & ~0x01));
-            delay = cyclesPerTick;
+            const int frame = (int) std::lround (clockHz / (chipNtsc ? 60.0 : 50.0));
+            delay = patch.global.hardRestart == HardRestart::TwoFrames ? 2 * frame : frame;
             break;
+        }
     }
 
     vc.startAt  = now + delay;
@@ -362,6 +388,7 @@ void SidEngine::startVoice (int v)
     if (in.filter)
     {
         filterOffset = 0;
+        seqCutoff = -1;   // back to the knob until a filter table step says otherwise
         fEnvStage = EnvStage::Attack;     // retrigger from the current level
     }
 
@@ -387,6 +414,17 @@ void SidEngine::applyStep (int v)
     const int len = clampv (seq->length.load (std::memory_order_relaxed), 1, kMaxSteps);
     vc.stepIndex = clampv (vc.stepIndex, 0, len - 1);
     vc.step = seq->get (vc.stepIndex);
+
+    // pulse table: set the pulse width; the PW modulation carries on from there
+    if (const int pw = seq->getPw (vc.stepIndex); pw >= 0)
+        vc.pw = pw;
+
+    // filter table: set the cutoff of the (shared) SID filter
+    if (const int fc = seq->getCutoff (vc.stepIndex); fc >= 0)
+    {
+        seqCutoff = fc;
+        writeFilter();
+    }
 }
 
 void SidEngine::tickVoice (int v, bool first)
@@ -598,7 +636,8 @@ void SidEngine::writeFilter()
 {
     if (sid == nullptr) return;
     const auto& g = patch.global;
-    const int fc = clampv (g.cutoff + filterOffset + (int) std::lround (fEnvLevel * g.fEnvAmount), 0, 2047);
+    const int base = seqCutoff >= 0 ? seqCutoff : g.cutoff;
+    const int fc = clampv (base + filterOffset + (int) std::lround (fEnvLevel * g.fEnvAmount), 0, 2047);
 
     uint8_t route = 0;
     for (int v = 0; v < kNumVoices; ++v)

@@ -27,6 +27,19 @@ struct Caption final : public juce::Component
     juce::Colour colour = colours::dim;
 };
 
+// Rotary slider with its own drag handling: vertical or horizontal movement,
+// Shift held = five times finer. The value is tracked as a continuous
+// proportion, so even 16-step parameters move smoothly in fine mode.
+class FineSlider final : public juce::Slider
+{
+public:
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+private:
+    double dragProportion = 0.0;
+    juce::Point<float> lastPos;
+};
+
 // Rotary knob: caption above, value below.
 struct Knob final : public juce::Component
 {
@@ -34,7 +47,7 @@ struct Knob final : public juce::Component
     void attach (juce::AudioProcessorValueTreeState&, const juce::String& paramId);
     void resized() override;
 
-    juce::Slider slider;
+    FineSlider slider;
     Caption caption;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> att;
 };

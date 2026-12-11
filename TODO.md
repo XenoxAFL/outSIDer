@@ -1,16 +1,9 @@
-# Planned for the next build
+# Planned
 
 > **Design rule:** keep the GUI as calm and clear as it is today. New features reuse existing
 > controls, tabs or menus; no new panels, no crowded columns, nothing that floods the user.
 
-- Factory drum presets (Kick, Snare, Hi-Hat, Tom) default to Hard Restart **Long** instead of Short.
-- New Hard Restart option **2 Frames**, matching SID-Wizard's HR type 2 (HR-ADSR for two frames before the note).
-- Fine adjustment for all knobs: holding **Shift** while dragging turns the knob slower and in finer steps.
-- Typed knob values in the displayed unit: "120" or "120 ms" picks the nearest SID ADSR step (attack table, decay/release x3), also "1.5 s"; pulse width in %, detune in cents, vibrato/glide in ticks, etc. (today "120" is read as step 120 and clamped).
-- Sequencer scrolling: a real, draggable scrollbar to the right of each of the three sequencers, and calmer touchpad scrolling (accumulate small wheel deltas instead of jumping 2 rows per event).
-- **Host tempo sync:** the PLAYER selector gets a fifth option "Host"; sequencer and arp ticks follow the DAW tempo instead of 50 Hz.
-- **Pulse and filter tables:** each voice's sequencer gets small tabs WAVE | PULSE | FILTER that show the respective table in the same space (per-step pulse width / filter values like SID-Wizard and GoatTracker). Without clicking a tab the GUI looks as today.
-- **Import tracker instruments:** "Import instrument..." in the voice's ... menu and in the preset browser, reading SID-Wizard (.swi) and GoatTracker (.ins) instruments.
+Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, typed values in units, sequencer scrollbar and calm touchpad scrolling, host tempo sync, pulse/filter tables, GoatTracker/SID-Wizard instrument import.
 
 ## Ideas (to evaluate first)
 

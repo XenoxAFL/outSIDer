@@ -215,6 +215,10 @@ PresetBrowser::PresetBrowser()
     closeButton.onClick  = [this] { close(); };
     closeButton.setToggleState (true, dontSendNotification);
     addAndMakeVisible (folderButton);
+    importButton.setButtonText (String::fromUTF8 ("Import instrument\xe2\x80\xa6"));
+    importButton.setTooltip ("Load a GoatTracker (.ins) or SID-Wizard (.swi) instrument into the selected voice");
+    importButton.onClick = [this] { if (onImport) onImport(); };
+    addAndMakeVisible (importButton);
     addAndMakeVisible (closeButton);
 
     list = std::make_unique<List> (*this);
@@ -324,6 +328,7 @@ void PresetBrowser::resized()
     list->update();
     const int by = c.getBottom() - 58;
     folderButton.setBounds (c.getX() + 30, by, 140, 34);
+    importButton.setBounds (folderButton.getRight() + 12, by, 190, 34);
     closeButton.setBounds (c.getRight() - 30 - 120, by, 120, 34);
 }
 

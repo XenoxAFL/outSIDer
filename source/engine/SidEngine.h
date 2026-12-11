@@ -41,6 +41,7 @@ public:
     void noteOn  (int note, int velocity);
     void noteOff (int note);
     void pitchBend (int value14bit);   // 0..16383, centre 8192
+    void setHostTempo (double bpm);     // used when the player speed is "Host"
     void modWheel  (int value7bit);
     void allNotesOff();
     void reset();
@@ -91,6 +92,8 @@ private:
     void write (int reg, uint8_t value);
 
     void applyChipSettings();
+    void updateTickRate();
+    double hostBpm = 125.0;
     void settle (double seconds);       // run the chip silently so DC steps die away
 
     std::unique_ptr<reSIDfp::residfp> sid;
@@ -111,6 +114,7 @@ private:
     int64_t nextGlobal    = 0;
     int     globalTicks   = 0;
     int     filterOffset  = 0;
+    int     seqCutoff     = -1;         // cutoff set by a filter table step (-1 = use the knob)
 
     // filter envelope (runs on the global tick)
     enum class EnvStage { Idle, Attack, Decay, Sustain, Release };

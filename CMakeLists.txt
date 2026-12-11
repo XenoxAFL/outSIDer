@@ -4,7 +4,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 # Universal binary (Apple Silicon + Intel). Comment out to build only for your Mac.
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 
-project(OutSIDer VERSION 0.5.0 LANGUAGES C CXX)
+project(OutSIDer VERSION 0.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,7 +46,8 @@ add_subdirectory(external/residfp)
 # ---------------------------------------------------------------- Engine (JUCE free)
 add_library(bk_engine STATIC
     source/engine/SidEngine.cpp
-    source/engine/Presets.cpp)
+    source/engine/Presets.cpp
+    source/engine/Importer.cpp)
 target_include_directories(bk_engine PUBLIC source/engine)
 
 # MSVC: our sources are UTF-8 (umlauts, symbols in UI strings)

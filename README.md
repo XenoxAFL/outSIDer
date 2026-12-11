@@ -51,11 +51,11 @@ After a push, open the repository on GitHub → **Actions** → the latest run �
 
 ## Quick guide
 
-**Top:** play mode (Poly / Mono / Arp), chip model, clock (PAL/NTSC), player speed (multispeed), hard restart and legato.
+**Top:** play mode (Poly / Mono / Arp), chip model, clock (PAL/NTSC), player speed (multispeed 1x–4x, or **Host**: the sequencer follows the DAW tempo, at 125 BPM one tick is exactly one PAL frame and a 16th note is 6 ticks), hard restart (Off, Short = test bit, Long = 1 frame, 2 Frames) and legato.
 
-**Middle:** the sound of the selected voice (envelope, pitch, pulse width, vibrato), the SID filter with its own envelope (attack, decay, sustain, release and a positive or negative amount), and global settings. Pick the voice with **1 / 2 / 3**, or just click into its sequence. Double-click any knob to reset it.
+**Middle:** the sound of the selected voice (envelope, pitch, pulse width, vibrato), the SID filter with its own envelope (attack, decay, sustain, release and a positive or negative amount), and global settings. Pick the voice with **1 / 2 / 3**, or just click into its sequence. Double-click any knob to reset it. Hold **Shift** while dragging for fine adjustment. Knob values can be typed in their unit: "120" on Attack picks the nearest SID step (100 ms), "1.5 s", "25 %", "+12 ct" and "8 Ticks" work as well.
 
-**Bottom:** the waveform sequencer, three voices side by side, one row per step.
+**Bottom:** the waveform sequencer, three voices side by side, one row per step. Scroll with the mouse wheel, the touchpad or the scrollbar on the right.
 
 | Column | How to use it |
 |---|---|
@@ -70,6 +70,10 @@ After a push, open the repository on GitHub → **Actions** → the latest run �
 **Hex view:** the *Hex view* switch below the sequencer shows the WAVE column as the SID control byte ($D404), the way trackers do: waveform in the first digit (1 = triangle, 2 = saw, 4 = pulse, 8 = noise, 3/5/6/7 = combined waveforms, 0 = off), ring, sync and gate in the second (4, 2, 1). So `41` is pulse with gate, `81` noise with gate, `15` triangle with ring modulation. Click a value to type a new one. Hovering over a waveform immediately shows its hex value (and in hex view the waveform name) next to the mouse pointer.
 
 Dragging over several rows in the flag columns (G, R, S, A) paints them. **Length** and **Speed** in the column header respond to dragging or the mouse wheel. **···** opens templates (arps, sounds, drums) as well as copy, paste and clear.
+
+**Pulse and filter tables:** the tabs **WAVE | PULSE | FILTER** above each sequencer switch the step list to the pulse width or filter cutoff per step, like the tables in SID-Wizard and GoatTracker. Click or drag to draw values (dragging across rows draws a curve), use the mouse wheel for fine steps, double-click to type a value, right-click to clear it ("--" = no change). A pulse value sets the pulse width when the step starts; pulse modulation continues from there. A filter value replaces the Cutoff knob until the next note; the SID has one filter, so it affects every filtered voice. In hex view the values show as SID register values ($800 = 50 %).
+
+**Import tracker instruments:** **···** → *Import instrument…* (or the button in the preset browser) loads a GoatTracker 2 (`.ins`) or SID-Wizard (`.swi`) instrument into the voice: ADSR, waveform/arpeggio table as steps (one step per frame), pulse and filter programs as pulse modulation or per-step tables, vibrato and transpose. Filtered instruments also set the (shared) filter type, resonance and cutoff. Tracker instruments are timed for player 1x. Chord tables, pattern commands in wave tables and detune columns are not part of an instrument file and are left out.
 
 **Orig. noise** (Global panel): off by default for a calm sound in the DAW. Off stops the oscillators of notes that have fully died away (a real SID keeps leaking a faint tone), turns the emulated analog background hiss down to digital silence and lets the chip settle quietly on load. Switch it on for the authentic chip behaviour. The setting is saved with your project but not with presets.
 

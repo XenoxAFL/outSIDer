@@ -32,6 +32,8 @@ private:
     int  currentPresetId() const;
     void selectPresetId (int id);
     void stepPreset (int delta);
+    void importInstrument (int voice);
+    std::unique_ptr<juce::FileChooser> importChooser;
 
     OutsiderProcessor& proc;
 

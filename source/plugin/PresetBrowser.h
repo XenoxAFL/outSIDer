@@ -35,6 +35,7 @@ public:
     std::function<void (int id)> onSelect;                 // load a preset
     std::function<void (const PresetEntry&)> onDelete;     // delete a user preset (already confirmed)
     std::function<void()> showFolder;
+    std::function<void()> onImport;                         // "Import instrument..." (into the selected voice)
 
     void setEntries (std::vector<PresetEntry>, int currentId);
     void setCurrent (int currentId);
@@ -69,7 +70,7 @@ private:
     std::unique_ptr<Segmented> sourceSel;        // All / Factory / User
     int source = 0;
     juce::TextEditor search;
-    juce::TextButton folderButton { "Show folder" }, closeButton { "Close" };
+    juce::TextButton folderButton { "Show folder" }, importButton, closeButton { "Close" };
     juce::Viewport viewport;
     std::unique_ptr<List> list;
 };

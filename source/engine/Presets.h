@@ -16,6 +16,8 @@ struct SeqData
 {
     std::vector<Step> steps;
     int loop = 0;           // -1 = hold last step
+    std::vector<int>  pw {};      // optional pulse table, -1 = no change (missing entries = -1)
+    std::vector<int>  cutoff {};  // optional filter table, -1 = no change
 };
 
 struct Preset

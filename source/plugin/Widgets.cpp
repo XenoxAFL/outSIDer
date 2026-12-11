@@ -49,6 +49,27 @@ void Caption::paint (Graphics& g)
 
 // ---------------------------------------------------------------------------
 
+void FineSlider::mouseDown (const MouseEvent& e)
+{
+    Slider::mouseDown (e);   // starts the host gesture, handles double-click reset
+    dragProportion = valueToProportionOfLength (getValue());
+    lastPos = e.position;
+}
+
+void FineSlider::mouseDrag (const MouseEvent& e)
+{
+    if (! isEnabled() || e.mods.isPopupMenu()) return;
+
+    const auto delta = e.position - lastPos;
+    lastPos = e.position;
+
+    const double pixelsForFullRange = e.mods.isShiftDown() ? 1000.0 : 200.0;
+    dragProportion = jlimit (0.0, 1.0, dragProportion + (delta.x - delta.y) / pixelsForFullRange);
+    setValue (proportionOfLengthToValue (dragProportion), sendNotificationSync);
+}
+
+// ---------------------------------------------------------------------------
+
 Knob::Knob (const String& c) : caption (c)
 {
     addAndMakeVisible (caption);
@@ -69,7 +90,7 @@ void Knob::attach (AudioProcessorValueTreeState& s, const String& paramId)
     if (auto* p = s.getParameter (paramId))
     {
         slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
-        slider.setTooltip (p->getName (64) + U (" – drag, mouse wheel, double-click = default"));
+        slider.setTooltip (p->getName (64) + U (" – drag (Shift = fine), double-click = default, click the value to type it (e.g. 120 ms, 1.5 s, 50 %)"));
     }
 }
 

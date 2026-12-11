@@ -117,6 +117,8 @@ struct Step
 struct Sequence
 {
     std::array<std::atomic<uint32_t>, kMaxSteps> steps;
+    std::array<std::atomic<int>, kMaxSteps> pw;       // pulse table: -1 = no change, else 0..4095
+    std::array<std::atomic<int>, kMaxSteps> cutoff;   // filter table: -1 = no change, else 0..2047
     std::atomic<int> length { 1 };   // 1..kMaxSteps
     std::atomic<int> loop   { 0 };   // -1 = no loop (hold last step), else loop start
 
@@ -126,12 +128,18 @@ struct Sequence
     {
         Step s;
         for (auto& a : steps) a.store (s.pack());
+        for (auto& a : pw) a.store (-1);
+        for (auto& a : cutoff) a.store (-1);
         length = 1;
         loop   = 0;
     }
 
     Step get (int i) const noexcept          { return Step::unpack (steps[(size_t) i].load (std::memory_order_relaxed)); }
     void set (int i, const Step& s) noexcept { steps[(size_t) i].store (s.pack(), std::memory_order_relaxed); }
+    int  getPw (int i) const noexcept        { return pw[(size_t) i].load (std::memory_order_relaxed); }
+    int  getCutoff (int i) const noexcept    { return cutoff[(size_t) i].load (std::memory_order_relaxed); }
+    void setPw (int i, int v) noexcept       { pw[(size_t) i].store (v < 0 ? -1 : (v > 4095 ? 4095 : v), std::memory_order_relaxed); }
+    void setCutoff (int i, int v) noexcept   { cutoff[(size_t) i].store (v < 0 ? -1 : (v > 2047 ? 2047 : v), std::memory_order_relaxed); }
 };
 
 // ---------------------------------------------------------------------------
@@ -161,7 +169,7 @@ struct Instrument
 };
 
 enum class PlayMode : int { Poly = 0, Mono = 1, Arp = 2 };
-enum class HardRestart : int { Off = 0, Short = 1, Long = 2 };
+enum class HardRestart : int { Off = 0, Short = 1, Long = 2, TwoFrames = 3 };
 
 struct Global
 {
@@ -171,7 +179,7 @@ struct Global
     int         arpSpeed    = 2;       // ticks per arp note
     bool        is6581      = true;
     bool        ntsc        = false;
-    int         tickMul     = 1;       // 1..4 (multispeed)
+    int         tickMul     = 1;       // 1..4 (multispeed), 5 = follow the host tempo
     float       filterChar  = 0.5f;    // filter curve 0..1
     int         cutoff      = 1024;    // 0..2047
     int         resonance   = 8;       // 0..15

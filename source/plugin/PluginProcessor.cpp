@@ -4,6 +4,7 @@
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Importer.h"
 
 using namespace juce;
 
@@ -27,11 +28,60 @@ namespace
         return ms >= 1000 ? String (ms / 1000.0f, 1) + " s" : String (ms) + " ms";
     }
 
+    // ---- text entry: understands what the knob displays ("120 ms", "1.5 s", "+12", "50 %", "Off")
+
+    // first number in the text; accepts a leading + and a decimal comma
+    double parseNumber (const String& text, double fallback = 0.0)
+    {
+        auto t = text.trim().replaceCharacter (',', '.');
+        int i = 0;
+        while (i < t.length() && ! (CharacterFunctions::isDigit (t[i]) || t[i] == '-' || t[i] == '+' || t[i] == '.')) ++i;
+        if (i >= t.length()) return fallback;
+        const bool neg = t[i] == '-';
+        if (t[i] == '-' || t[i] == '+') ++i;
+        const auto num = t.substring (i).initialSectionContainingOnly ("0123456789.");
+        if (num.isEmpty()) return fallback;
+        return neg ? -num.getDoubleValue() : num.getDoubleValue();
+    }
+
+    // "120", "120 ms", "1.5 s" -> nearest SID envelope step (decay/release take 3x the attack time)
+    std::function<int (const String&)> envStepFromText (int multiplier)
+    {
+        return [multiplier] (const String& text)
+        {
+            double ms = parseNumber (text, -1.0);
+            const auto lower = text.toLowerCase();
+            if (lower.contains ("s") && ! lower.contains ("ms")) ms *= 1000.0;
+            if (ms <= 0.0) return 0;
+            int best = 0;
+            double bestDist = 1e9;
+            for (int i = 0; i < 16; ++i)
+            {
+                const double d = std::abs (std::log (ms / (attackMs[i] * multiplier)));
+                if (d < bestDist) { bestDist = d; best = i; }
+            }
+            return best;
+        };
+    }
+
+    int percentToPw (const String& text)
+    {
+        return jlimit (0, 4095, roundToInt (parseNumber (text) * 4096.0 / 100.0));
+    }
+
     std::unique_ptr<AudioParameterInt> intP (const String& id, const String& name, int lo, int hi, int def,
-                                             std::function<String (int, int)> toText = nullptr)
+                                             std::function<String (int, int)> toText = nullptr,
+                                             std::function<int (const String&)> fromText = nullptr)
     {
         auto attr = AudioParameterIntAttributes();
         if (toText) attr = attr.withStringFromValueFunction (toText);
+        attr = attr.withValueFromStringFunction ([fromText, lo, hi] (const String& t)
+        {
+            if (fromText) return jlimit (lo, hi, fromText (t));
+            const auto lower = t.trim().toLowerCase();
+            if (lower == "off") return jlimit (lo, hi, 0);
+            return jlimit (lo, hi, roundToInt (parseNumber (t)));
+        });
         return std::make_unique<AudioParameterInt> (ParameterID { id, 1 }, name, lo, hi, def, attr);
     }
 
@@ -50,7 +100,8 @@ namespace
     {
         return std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, NormalisableRange<float> (lo, hi), def,
             AudioParameterFloatAttributes().withLabel (unit)
-                .withStringFromValueFunction ([decimals] (float v, int) { return String (v, decimals); }));
+                .withStringFromValueFunction ([decimals] (float v, int) { return String (v, decimals); })
+                .withValueFromStringFunction ([lo, hi] (const String& t) { return jlimit (lo, hi, (float) parseNumber (t)); }));
     }
 }
 
@@ -65,7 +116,7 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
     group->addChild (intP    (ids::arpSpeed, "Arp Speed", 1, 16, 2, [] (int v, int) { return String (v) + " Ticks"; }));
     group->addChild (choiceP (ids::chip, "Chip", { "6581", "8580" }, 0));
     group->addChild (choiceP (ids::clock, "Clock", { "PAL", "NTSC" }, 0));
-    group->addChild (choiceP (ids::tickMul, "Player Speed", { "1x", "2x", "3x", "4x" }, 0));
+    group->addChild (choiceP (ids::tickMul, "Player Speed", { "1x", "2x", "3x", "4x", "Host" }, 0));
     group->addChild (floatP  (ids::filterChar, "Filter Character", 0.0f, 1.0f, 0.5f, "", 2));
     group->addChild (intP    (ids::cutoff, "Cutoff", 0, 2047, 1024));
     group->addChild (intP    (ids::resonance, "Resonance", 0, 15, 8));
@@ -74,13 +125,13 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
     group->addChild (boolP   (ids::hp, "Highpass", false));
     group->addChild (intP    (ids::fSweep, "Filter Sweep", -64, 64, 0, [] (int v, int) { return (v > 0 ? "+" : "") + String (v) + "/Tick"; }));
     group->addChild (intP    (ids::volume, "Volume", 0, 15, 15));
-    group->addChild (choiceP (ids::hardRestart, "Hard Restart", { "Off", "Short", "Long" }, 1));
+    group->addChild (choiceP (ids::hardRestart, "Hard Restart", { "Off", "Short", "Long", "2 Frames" }, 1));
     group->addChild (intP    (ids::bendRange, "Pitch Bend Range", 1, 24, 2, [] (int v, int) { return String (v) + " st"; }));
     group->addChild (floatP  (ids::gain, "Output", -24.0f, 12.0f, 0.0f, "dB", 1));
-    group->addChild (intP    (ids::fEnvA, "Filter Env Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }));
-    group->addChild (intP    (ids::fEnvD, "Filter Env Decay", 0, 15, 8,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+    group->addChild (intP    (ids::fEnvA, "Filter Env Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }, envStepFromText (1)));
+    group->addChild (intP    (ids::fEnvD, "Filter Env Decay", 0, 15, 8,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
     group->addChild (intP    (ids::fEnvS, "Filter Env Sustain", 0, 15, 0));
-    group->addChild (intP    (ids::fEnvR, "Filter Env Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+    group->addChild (intP    (ids::fEnvR, "Filter Env Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
     group->addChild (boolP   (ids::origNoise, "Original SID Noise", false));
     group->addChild (intP    (ids::fEnvAmt, "Filter Env Amount", -2047, 2047, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
     layout.add (std::move (group));
@@ -90,18 +141,18 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
         const String n = "V" + String (v + 1) + " ";
         auto g = std::make_unique<AudioProcessorParameterGroup> ("voice" + String (v + 1), "Voice " + String (v + 1), "|");
         g->addChild (boolP (ids::v (v, "on"), n + "On", v == 0));
-        g->addChild (intP  (ids::v (v, "atk"), n + "Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }));
-        g->addChild (intP  (ids::v (v, "dec"), n + "Decay", 0, 15, 9,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+        g->addChild (intP  (ids::v (v, "atk"), n + "Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }, envStepFromText (1)));
+        g->addChild (intP  (ids::v (v, "dec"), n + "Decay", 0, 15, 9,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
         g->addChild (intP  (ids::v (v, "sus"), n + "Sustain", 0, 15, 10));
-        g->addChild (intP  (ids::v (v, "rel"), n + "Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }));
+        g->addChild (intP  (ids::v (v, "rel"), n + "Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
         g->addChild (intP  (ids::v (v, "transpose"), n + "Transpose", -36, 36, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
         g->addChild (floatP (ids::v (v, "detune"), n + "Detune", -100.0f, 100.0f, 0.0f, "ct"));
         g->addChild (boolP (ids::v (v, "filter"), n + "Filter", false));
-        g->addChild (intP  (ids::v (v, "pwStart"), n + "Pulse Width", 0, 4095, 2048, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }));
+        g->addChild (intP  (ids::v (v, "pwStart"), n + "Pulse Width", 0, 4095, 2048, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw));
         g->addChild (choiceP (ids::v (v, "pwMode"), n + "PW Mode", { "Static", "Ping-Pong", "Rising" }, 0));
         g->addChild (intP  (ids::v (v, "pwSpeed"), n + "PW Speed", 0, 255, 32));
-        g->addChild (intP  (ids::v (v, "pwMin"), n + "PW Min", 0, 4095, 512,  [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }));
-        g->addChild (intP  (ids::v (v, "pwMax"), n + "PW Max", 0, 4095, 3584, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }));
+        g->addChild (intP  (ids::v (v, "pwMin"), n + "PW Min", 0, 4095, 512,  [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw));
+        g->addChild (intP  (ids::v (v, "pwMax"), n + "PW Max", 0, 4095, 3584, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw));
         g->addChild (floatP (ids::v (v, "vibDepth"), n + "Vibrato Depth", 0.0f, 100.0f, 0.0f, "ct"));
         g->addChild (intP  (ids::v (v, "vibSpeed"), n + "Vibrato Speed", 2, 64, 8, [] (int x, int) { return String (x) + " Ticks"; }));
         g->addChild (intP  (ids::v (v, "vibDelay"), n + "Vibrato Delay", 0, 100, 10, [] (int x, int) { return String (x) + " Ticks"; }));
@@ -300,6 +351,14 @@ void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mi
     keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
 
     engine.setPatch (currentPatch());
+
+    double bpm = 125.0;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto b = pos->getBpm())
+                bpm = *b;
+    engine.setHostTempo (bpm);
+
     if (resetRequested.exchange (false))
         engine.allNotesOff();
 
@@ -347,6 +406,17 @@ ValueTree OutsiderProcessor::createState()
         for (int i = 0; i < bk::kMaxSteps; ++i)
             steps.add (String::toHexString ((int) s.steps[(size_t) i].load()));
         t.setProperty ("steps", steps.joinIntoString (","), nullptr);
+
+        // pulse and filter tables, only written when used
+        StringArray pws, cuts;
+        bool anyPw = false, anyCut = false;
+        for (int i = 0; i < bk::kMaxSteps; ++i)
+        {
+            pws.add (String (s.getPw (i)));      anyPw  |= s.getPw (i) >= 0;
+            cuts.add (String (s.getCutoff (i))); anyCut |= s.getCutoff (i) >= 0;
+        }
+        if (anyPw)  t.setProperty ("pw", pws.joinIntoString (","), nullptr);
+        if (anyCut) t.setProperty ("cut", cuts.joinIntoString (","), nullptr);
         seqs.appendChild (t, nullptr);
     }
     state.appendChild (seqs, nullptr);
@@ -367,6 +437,13 @@ bool OutsiderProcessor::applyState (ValueTree state)
             auto steps = StringArray::fromTokens (t.getProperty ("steps").toString(), ",", "");
             for (int i = 0; i < bk::kMaxSteps; ++i)
                 s.steps[(size_t) i].store (i < steps.size() ? (uint32_t) steps[i].getHexValue32() : bk::Step().pack());
+            auto pws  = StringArray::fromTokens (t.getProperty ("pw").toString(), ",", "");
+            auto cuts = StringArray::fromTokens (t.getProperty ("cut").toString(), ",", "");
+            for (int i = 0; i < bk::kMaxSteps; ++i)
+            {
+                s.setPw (i, i < pws.size() ? pws[i].getIntValue() : -1);
+                s.setCutoff (i, i < cuts.size() ? cuts[i].getIntValue() : -1);
+            }
             s.length = jlimit (1, bk::kMaxSteps, (int) t.getProperty ("length", 1));
             s.loop   = jlimit (-1, bk::kMaxSteps - 1, (int) t.getProperty ("loop", 0));
         }
@@ -515,4 +592,51 @@ AudioProcessorEditor* OutsiderProcessor::createEditor()
 AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new OutsiderProcessor();
+}
+
+// ---------------------------------------------------------------------------
+// Instrument import
+// ---------------------------------------------------------------------------
+String OutsiderProcessor::importInstrument (int voice, const File& file, String& info)
+{
+    voice = jlimit (0, bk::kNumVoices - 1, voice);
+    MemoryBlock mb;
+    if (! file.loadFileAsData (mb) || mb.getSize() == 0)
+        return "Could not read " + file.getFileName();
+    if (mb.getSize() > 65536)
+        return file.getFileName() + " is too large for an instrument file.";
+
+    const auto* bytes = static_cast<const uint8_t*> (mb.getData());
+    const std::vector<uint8_t> data (bytes, bytes + mb.getSize());
+    const auto imp = bk::importInstrument (data, file.getFileExtension().toLowerCase().trimCharactersAtStart (".").toStdString());
+    if (! imp.ok)
+        return String (imp.error);
+
+    auto p = currentPatch();
+    auto in = imp.inst;
+    in.enabled = true;
+    in.detune  = 0.0f;
+    in.glide   = 0;
+    p.inst[(size_t) voice] = in;
+    if (imp.usesFilter)
+    {
+        // the SID has one filter: the imported settings replace the current ones
+        p.global.cutoff      = imp.cutoff;
+        p.global.resonance   = imp.resonance;
+        p.global.lp          = imp.lp;
+        p.global.bp          = imp.bp;
+        p.global.hp          = imp.hp;
+        p.global.filterSweep = 0;
+        p.global.fEnvAmount  = 0;
+    }
+    loadPatch (p);
+    bk::writeSequence (sequences[(size_t) voice], imp.seq);
+    ++sequenceGeneration;
+
+    const String name = String (imp.name).isNotEmpty() ? String (imp.name) : file.getFileNameWithoutExtension();
+    auto u = [] (const char* t) { return String::fromUTF8 (t); };
+    info = u ("Imported \xe2\x80\x9c") + name + u ("\xe2\x80\x9d (") + String (imp.format) + ") into voice " + String (voice + 1);
+    if (imp.usesFilter)        info << u (" \xc2\xb7 filter settings replaced");
+    if (p.global.tickMul != 1) info << u (" \xc2\xb7 tracker sounds are timed for player 1x");
+    return {};
 }

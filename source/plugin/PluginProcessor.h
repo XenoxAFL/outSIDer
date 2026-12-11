@@ -87,6 +87,10 @@ public:
     void loadPatch (const bk::Patch& p);          // sets all parameters (message thread)
     bk::Patch currentPatch() const;               // reads all parameters
 
+    // ---- instrument import (GoatTracker .ins, SID-Wizard .swi) into one voice
+    // returns an empty string on success, otherwise the reason; info describes what was imported
+    juce::String importInstrument (int voice, const juce::File& file, juce::String& info);
+
     // ---- user presets
     static juce::File userPresetFolder();
     static juce::File userPresetFile (const juce::String& name);
