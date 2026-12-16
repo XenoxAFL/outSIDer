@@ -7,6 +7,7 @@
 #include "LookAndFeel.h"
 #include "PluginProcessor.h"
 #include "PresetBrowser.h"
+#include "ProgramList.h"
 #include "VoiceSequencer.h"
 #include "Widgets.h"
 
@@ -40,9 +41,11 @@ private:
     // header
     PresetNameButton presetButton;
     PresetBrowser browser;
+    ProgramList programs { proc };
     std::vector<PresetEntry> presetEntries;
     juce::TextButton prevPreset, nextPreset;
     SaveIconButton savePreset;
+    ListIconButton programsButton;
     SavePresetOverlay saveOverlay;
     juce::Array<juce::File> userFiles;
     static constexpr int userIdBase = 1000;

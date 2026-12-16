@@ -41,6 +41,9 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     nextPreset.onClick = [this] { stepPreset (+1); };
     savePreset.onClick = [this] { saveOverlay.open (proc.currentUserPreset, proc.currentCategory()); };
     addAndMakeVisible (savePreset);
+    programsButton.onClick = [this] { programs.open(); };
+    addAndMakeVisible (programsButton);
+    programs.currentName = [this] { return presetButton.name; };
 
     saveOverlay.nameExists = [] (const String& n) { return OutsiderProcessor::userPresetFile (n).existsAsFile(); };
     saveOverlay.save = [this] (const String& n, const String& c)
@@ -163,6 +166,7 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     addAndMakeVisible (hexSwitch);
 
     addChildComponent (credits);
+    addChildComponent (programs);
     browser.toFront (false);
     saveOverlay.toFront (false);
 
@@ -234,6 +238,8 @@ void MainView::rebuildPresetList()
 
 int MainView::currentPresetId() const
 {
+    if (proc.currentSoundName().isNotEmpty())
+        return -10 - jmax (0, proc.activeSlot.load());   // a sound from the program change list
     if (proc.currentUserPreset.isNotEmpty())
     {
         for (int i = 0; i < userFiles.size(); ++i)
@@ -305,6 +311,7 @@ void MainView::timerCallback()
         String name = proc.currentUserPreset, cat = "User";
         for (const auto& e : presetEntries)
             if (e.id == id) { name = e.name; cat = e.category; }
+        if (id <= -10) { name = proc.currentSoundName(); cat = "Program " + String (-10 - id + 1); }
         presetButton.setPreset (name, cat);
         browser.setCurrent (id);
     }
@@ -328,6 +335,7 @@ void MainView::resized()
     presetButton.setBounds (448, 32, 264, 34);
     nextPreset.setBounds (718, 32, 34, 34);
     savePreset.setBounds (764, 32, 34, 34);
+    programsButton.setBounds (808, 32, 34, 34);
     logo.setBounds (designW - 40 - 238, 22, 238, 50);
 
     // ---- global strip
@@ -409,6 +417,7 @@ void MainView::resized()
     credits.setBounds (getLocalBounds());
     saveOverlay.setBounds (getLocalBounds());
     browser.setBounds (getLocalBounds());
+    programs.setBounds (getLocalBounds());
 }
 
 // ===========================================================================

@@ -7,7 +7,7 @@
 #include "LookAndFeel.h"
 
 // Draws the product name "outSIDer" with SID in the accent colour.
-void drawProductName (juce::Graphics&, juce::Rectangle<float> area, float height, juce::Justification);
+void drawProductName (juce::Graphics&, juce::Rectangle<float> area, float height, juce::Justification, bool withVersion = true);
 
 // Rounded dark panel.
 struct PanelBox final : public juce::Component

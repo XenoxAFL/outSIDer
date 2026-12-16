@@ -5,15 +5,7 @@
 
 Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, typed values in units, sequencer scrollbar and calm touchpad scrolling, host tempo sync, pulse/filter tables, GoatTracker/SID-Wizard instrument import.
 
-## Next build
-
-- **Version number in the GUI:** next to the outSIDer logo text in the main window and in the credits overlay (e.g. "v0.6.0"), smaller and darker than the name so it stays in the background. Taken from the CMake project version, so it updates by itself.
-
-- **Instrument switching via MIDI Program Change**: the C64 groove of bass and snare alternating in one track.
-  - Each plugin instance keeps its own **instrument list** (up to 128 slots, saved with the project), filled from the preset browser or by importing tracker instruments.
-  - MIDI Program Change n selects slot n on the voice that receives it; the next note on that SID voice uses the new sound (knobs + WAVE/PULSE/FILTER tables), exactly like an instrument change in a tracker.
-  - Not tied to the preset browser numbering, so a song keeps its sounds when presets are added or deleted. No bank select needed.
-  - GUI: a compact list in an overlay (like the preset browser), opened from the header; the main view stays as it is.
+Done in 0.7.0: version number next to the product name, program change list (MIDI Program Change switches all voices to a stored sound).
 
 ## Ideas (to evaluate first)
 

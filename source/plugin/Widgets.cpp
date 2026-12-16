@@ -12,13 +12,21 @@ namespace { String U (const char* s) { return String (CharPointer_UTF8 (s)); } }
 
 // ---------------------------------------------------------------------------
 
-void drawProductName (Graphics& g, Rectangle<float> area, float height, Justification just)
+void drawProductName (Graphics& g, Rectangle<float> area, float height, Justification just, bool withVersion)
 {
     const auto f = fonts::get (height, fonts::Weight::Bold, 0.06f);
     AttributedString a;
     a.append ("out", f, colours::text);
     a.append ("SID", f, colours::accent);
     a.append ("er",  f, colours::text);
+   #ifdef JucePlugin_VersionString
+    // version number: smaller and darker, so it stays in the background
+    if (withVersion)
+        a.append (String ("  v") + JucePlugin_VersionString,
+                  fonts::get (height * 0.42f, fonts::Weight::SemiBold, 0.08f), colours::text.withAlpha (0.38f));
+   #else
+    ignoreUnused (withVersion);
+   #endif
     a.setJustification (just);
     a.setWordWrap (AttributedString::none);
     a.draw (g, area);

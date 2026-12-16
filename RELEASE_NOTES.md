@@ -3,6 +3,11 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.7.0
+
+- **Program change list:** 128 slots per project (list button next to save). MIDI Program Change switches all voices to the sound in a slot, so bass and snare can alternate in one track like in a tracker. Saved with the DAW project.
+- **Version number** next to the outSIDer name in the main window and the credits.
+
 ### New in 0.6.0
 
 - **Pulse and filter tables:** tabs WAVE | PULSE | FILTER above each sequencer, per-step pulse width and filter cutoff like in SID-Wizard and GoatTracker.

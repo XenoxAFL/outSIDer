@@ -47,7 +47,8 @@ namespace ids
     inline juce::String v (int voice, const char* name) { return "v" + juce::String (voice + 1) + "_" + name; }
 }
 
-class OutsiderProcessor final : public juce::AudioProcessor
+class OutsiderProcessor final : public juce::AudioProcessor,
+                                private juce::AsyncUpdater
 {
 public:
     OutsiderProcessor();
@@ -86,6 +87,20 @@ public:
 
     void loadPatch (const bk::Patch& p);          // sets all parameters (message thread)
     bk::Patch currentPatch() const;               // reads all parameters
+    bk::Patch patchFromState (const juce::ValueTree& state) const;
+
+    // ---- program change list: MIDI Program Change n switches all voices to the sound in slot n.
+    // The list belongs to the project (saved with the plugin state, not with presets).
+    static constexpr int kNumSlots = 128;
+    bool  isSlotUsed (int slot) const;
+    juce::String slotName (int slot) const;
+    void  storeSlot (int slot, const juce::String& name);  // current sound -> slot
+    void  clearSlot (int slot);
+    bool  loadSlot (int slot);                              // slot -> editor, like loading a preset
+    juce::String currentSoundName() const;                  // name shown in the header
+    std::atomic<int> slotListGeneration { 0 };              // list changed (edit or program change)
+    std::atomic<int> activeSlot { -1 };                     // slot of the last program change / load
+    void flushProgramChange() { handleUpdateNowIfNeeded(); }  // message thread: apply a pending program change now (tests)
 
     // ---- instrument import (GoatTracker .ins, SID-Wizard .swi) into one voice
     // returns an empty string on success, otherwise the reason; info describes what was imported
@@ -116,6 +131,27 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     juce::ValueTree createState();
     bool applyState (juce::ValueTree);
+
+    // program change list
+    struct SlotSound
+    {
+        bool used = false;
+        bk::Patch patch;
+        std::array<bk::Sequence, bk::kNumVoices> seq;
+    };
+    std::unique_ptr<std::array<SlotSound, kNumSlots>> slotSounds { std::make_unique<std::array<SlotSound, kNumSlots>>() };
+    std::array<juce::ValueTree, kNumSlots> slotStates;     // message thread only
+    std::array<juce::String, kNumSlots> slotNames;
+    juce::SpinLock slotLock;
+    void rebuildSlotSound (int slot);
+    void applyProgramChange (int slot);                     // audio thread
+    void handleAsyncUpdate() override;                      // pushes the new sound into the parameters
+    bk::Patch overridePatch;                                // audio thread: used until the parameters caught up
+    std::atomic<bool> programOverride { false };
+    std::atomic<int>  programGen { 0 }, pendingSlot { -1 };
+    juce::String slotSoundName;                             // name of a sound loaded from a slot
+    juce::ValueTree slotsToTree() const;
+    void slotsFromTree (const juce::ValueTree&);
 
     bk::SidEngine engine;
     int currentProgram = 0;

@@ -4,7 +4,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 # Universal binary (Apple Silicon + Intel). Comment out to build only for your Mac.
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 
-project(OutSIDer VERSION 0.6.0 LANGUAGES C CXX)
+project(OutSIDer VERSION 0.7.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -89,6 +89,7 @@ target_sources(OutSIDer PRIVATE
     source/plugin/PluginEditor.cpp
     source/plugin/VoiceSequencer.cpp
     source/plugin/PresetBrowser.cpp
+    source/plugin/ProgramList.cpp
     source/plugin/Widgets.cpp
     source/plugin/LookAndFeel.cpp)
 
@@ -121,4 +122,11 @@ clap_juce_extensions_plugin(TARGET OutSIDer
 if(BK_BUILD_TESTS)
     add_executable(render_presets tests/render_presets.cpp)
     target_link_libraries(render_presets PRIVATE bk_engine)
+
+    # program change list test, linked against the plugin's shared code
+    add_executable(pc_test tests/pc_test.cpp)
+    target_include_directories(pc_test PRIVATE source/plugin $<TARGET_PROPERTY:OutSIDer,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(pc_test PRIVATE $<TARGET_PROPERTY:OutSIDer,COMPILE_DEFINITIONS>)
+    target_compile_features(pc_test PRIVATE cxx_std_17)
+    target_link_libraries(pc_test PRIVATE OutSIDer)
 endif()

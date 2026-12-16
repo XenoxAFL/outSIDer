@@ -186,11 +186,17 @@ bool OutsiderProcessor::isBusesLayoutSupported (const BusesLayout& layouts) cons
 
 // ---------------------------------------------------------------------------
 
-bk::Patch OutsiderProcessor::currentPatch() const
+namespace
 {
-    auto i = [] (std::atomic<float>* p) { return (int) std::lround (p->load (std::memory_order_relaxed)); };
-    auto f = [] (std::atomic<float>* p) { return p->load (std::memory_order_relaxed); };
-    auto b = [] (std::atomic<float>* p) { return p->load (std::memory_order_relaxed) > 0.5f; };
+    // raw parameter values in the order of globalIds / ids::voiceParams
+    struct RawValues { float g[24] {}; float v[bk::kNumVoices][18] {}; };
+
+    bk::Patch patchFromRaw (const RawValues& r)
+    {
+    auto i = [] (float x) { return (int) std::lround (x); };
+    auto f = [] (float x) { return x; };
+    auto b = [] (float x) { return x > 0.5f; };
+    const float* gp = r.g;
 
     bk::Patch p;
     auto& g = p.global;
@@ -221,7 +227,7 @@ bk::Patch OutsiderProcessor::currentPatch() const
 
     for (int v = 0; v < bk::kNumVoices; ++v)
     {
-        const auto& q = vp[(size_t) v].p;
+        const float* q = r.v[v];
         auto& in = p.inst[(size_t) v];
         in.enabled   = b (q[vOn]);
         in.attack    = i (q[vAtk]);
@@ -243,6 +249,34 @@ bk::Patch OutsiderProcessor::currentPatch() const
         in.seqSpeed  = i (q[vSeqSpeed]);
     }
     return p;
+    }
+} // namespace
+
+bk::Patch OutsiderProcessor::currentPatch() const
+{
+    RawValues r;
+    for (int k = 0; k < 24; ++k) r.g[k] = gp[k]->load (std::memory_order_relaxed);
+    for (int v = 0; v < bk::kNumVoices; ++v)
+        for (int k = 0; k < 18; ++k) r.v[v][k] = vp[(size_t) v].p[(size_t) k]->load (std::memory_order_relaxed);
+    return patchFromRaw (r);
+}
+
+// Patch stored in a state tree (project, preset, program slot); missing parameters use their default
+bk::Patch OutsiderProcessor::patchFromState (const ValueTree& state) const
+{
+    auto value = [this, &state] (const String& id) -> float
+    {
+        const auto t = state.getChildWithProperty ("id", id);
+        if (t.isValid()) return (float) (double) t.getProperty ("value");
+        if (auto* rp = dynamic_cast<RangedAudioParameter*> (apvts.getParameter (id)))
+            return rp->convertFrom0to1 (rp->getDefaultValue());
+        return 0.0f;
+    };
+    RawValues r;
+    for (int k = 0; k < 24; ++k) r.g[k] = value (globalIds[k]);
+    for (int v = 0; v < bk::kNumVoices; ++v)
+        for (int k = 0; k < 18; ++k) r.v[v][k] = value (ids::v (v, ids::voiceParams[k].toRawUTF8()));
+    return patchFromRaw (r);
 }
 
 void OutsiderProcessor::loadPatch (const bk::Patch& p)
@@ -325,6 +359,7 @@ void OutsiderProcessor::setCurrentProgram (int index)
 
     currentProgram = index;
     currentUserPreset = {};
+    slotSoundName = {};
     const auto& pr = list[(size_t) index];
     loadPatch (pr.patch);
     for (int v = 0; v < bk::kNumVoices; ++v)
@@ -350,7 +385,7 @@ void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mi
 
     keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
 
-    engine.setPatch (currentPatch());
+    engine.setPatch (programOverride.load() ? overridePatch : currentPatch());
 
     double bpm = 125.0;
     if (auto* ph = getPlayHead())
@@ -377,6 +412,7 @@ void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mi
         else if (m.isPitchWheel())                 engine.pitchBend (m.getPitchWheelValue());
         else if (m.isControllerOfType (1))         engine.modWheel (m.getControllerValue());
         else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allNotesOff();
+        else if (m.isProgramChange())              applyProgramChange (m.getProgramChangeNumber());
     }
     if (pos < numSamples)
         engine.render (out + pos, numSamples - pos);
@@ -475,6 +511,8 @@ void OutsiderProcessor::getStateInformation (MemoryBlock& destData)
     state.setProperty ("userPreset", currentUserPreset, nullptr);
     state.setProperty ("uiScale", uiScale, nullptr);
     state.setProperty ("hexView", hexView, nullptr);
+    state.setProperty ("slotSound", slotSoundName, nullptr);
+    state.appendChild (slotsToTree(), nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -492,6 +530,15 @@ void OutsiderProcessor::setStateInformation (const void* data, int sizeInBytes)
     currentUserPreset = state.getProperty ("userPreset", String()).toString();
     uiScale = (float) (double) state.getProperty ("uiScale", 0.85);
     hexView = (bool) state.getProperty ("hexView", false);
+    slotSoundName = state.getProperty ("slotSound", String()).toString();
+    state.removeProperty ("slotSound", nullptr);
+    if (auto slots = state.getChildWithName ("PROGRAMS"); slots.isValid())
+    {
+        slotsFromTree (slots);
+        state.removeChild (slots, nullptr);
+    }
+    else
+        slotsFromTree ({});
     applyState (state);
 }
 
@@ -538,6 +585,7 @@ bool OutsiderProcessor::saveUserPreset (const String& name, const String& catego
     if (xml == nullptr || ! xml->writeTo (userPresetFile (clean))) return false;
 
     currentUserPreset = clean;
+    slotSoundName = {};
     ++presetListGeneration;
     return true;
 }
@@ -579,6 +627,7 @@ bool OutsiderProcessor::loadUserPreset (const File& file)
     if (! applyState (ValueTree::fromXml (*xml))) return false;
     noiseParam->setValueNotifyingHost (keepNoise);
     currentUserPreset = file.getFileNameWithoutExtension();
+    slotSoundName = {};
     return true;
 }
 
@@ -639,4 +688,203 @@ String OutsiderProcessor::importInstrument (int voice, const File& file, String&
     if (imp.usesFilter)        info << u (" \xc2\xb7 filter settings replaced");
     if (p.global.tickMul != 1) info << u (" \xc2\xb7 tracker sounds are timed for player 1x");
     return {};
+}
+
+// ---------------------------------------------------------------------------
+// Program change list
+// ---------------------------------------------------------------------------
+bool OutsiderProcessor::isSlotUsed (int slot) const
+{
+    return isPositiveAndBelow (slot, kNumSlots) && slotStates[(size_t) slot].isValid();
+}
+
+String OutsiderProcessor::slotName (int slot) const
+{
+    return isSlotUsed (slot) ? slotNames[(size_t) slot] : String();
+}
+
+void OutsiderProcessor::storeSlot (int slot, const String& name)
+{
+    if (! isPositiveAndBelow (slot, kNumSlots)) return;
+    auto st = createState();
+    for (auto* key : { "program", "uiScale", "hexView", "userPreset", "presetName", "category", "slotSound" })
+        st.removeProperty (key, nullptr);
+    slotStates[(size_t) slot] = st;
+    slotNames[(size_t) slot]  = name.trim().isNotEmpty() ? name.trim() : "Sound " + String (slot + 1);
+    rebuildSlotSound (slot);
+    ++slotListGeneration;
+}
+
+void OutsiderProcessor::clearSlot (int slot)
+{
+    if (! isPositiveAndBelow (slot, kNumSlots)) return;
+    slotStates[(size_t) slot] = {};
+    slotNames[(size_t) slot]  = {};
+    rebuildSlotSound (slot);
+    if (activeSlot == slot) activeSlot = -1;
+    ++slotListGeneration;
+}
+
+bool OutsiderProcessor::loadSlot (int slot)
+{
+    if (! isSlotUsed (slot)) return false;
+    // keep the instance settings (chip, clock, noise, output) like a program change does
+    const auto keep = currentPatch();
+    applyState (slotStates[(size_t) slot].createCopy());
+    auto p = currentPatch();
+    p.global.is6581 = keep.global.is6581;  p.global.ntsc = keep.global.ntsc;
+    p.global.origNoise = keep.global.origNoise;  p.global.outputGainDb = keep.global.outputGainDb;
+    loadPatch (p);
+    currentUserPreset = {};
+    slotSoundName = slotNames[(size_t) slot];
+    activeSlot = slot;
+    ++presetListGeneration;
+    ++slotListGeneration;
+    return true;
+}
+
+String OutsiderProcessor::currentSoundName() const
+{
+    return slotSoundName;
+}
+
+void OutsiderProcessor::rebuildSlotSound (int slot)
+{
+    // build outside the lock, copy in under it
+    SlotSound tmp;
+    const auto& st = slotStates[(size_t) slot];
+    if (st.isValid())
+    {
+        tmp.used  = true;
+        tmp.patch = patchFromState (st);
+        for (auto t : st.getChildWithName ("SEQUENCES"))
+        {
+            const int v = t.getProperty ("voice", -1);
+            if (! isPositiveAndBelow (v, bk::kNumVoices)) continue;
+            auto& s = tmp.seq[(size_t) v];
+            auto steps = StringArray::fromTokens (t.getProperty ("steps").toString(), ",", "");
+            auto pws   = StringArray::fromTokens (t.getProperty ("pw").toString(), ",", "");
+            auto cuts  = StringArray::fromTokens (t.getProperty ("cut").toString(), ",", "");
+            for (int i = 0; i < bk::kMaxSteps; ++i)
+            {
+                s.steps[(size_t) i].store (i < steps.size() ? (uint32_t) steps[i].getHexValue32() : bk::Step().pack());
+                s.setPw (i, i < pws.size() ? pws[i].getIntValue() : -1);
+                s.setCutoff (i, i < cuts.size() ? cuts[i].getIntValue() : -1);
+            }
+            s.length = jlimit (1, bk::kMaxSteps, (int) t.getProperty ("length", 1));
+            s.loop   = jlimit (-1, bk::kMaxSteps - 1, (int) t.getProperty ("loop", 0));
+        }
+    }
+
+    const SpinLock::ScopedLockType lock (slotLock);
+    auto& dst = (*slotSounds)[(size_t) slot];
+    dst.used  = tmp.used;
+    dst.patch = tmp.patch;
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
+        auto& a = dst.seq[(size_t) v];
+        const auto& b = tmp.seq[(size_t) v];
+        for (int i = 0; i < bk::kMaxSteps; ++i)
+        {
+            a.steps[(size_t) i].store (b.steps[(size_t) i].load());
+            a.setPw (i, b.getPw (i));
+            a.setCutoff (i, b.getCutoff (i));
+        }
+        a.length = b.length.load();
+        a.loop   = b.loop.load();
+    }
+}
+
+void OutsiderProcessor::applyProgramChange (int slot)
+{
+    if (! isPositiveAndBelow (slot, kNumSlots)) return;
+    const SpinLock::ScopedTryLockType lock (slotLock);
+    if (! lock.isLocked()) return;
+    const auto& src = (*slotSounds)[(size_t) slot];
+    if (! src.used) return;   // empty slot: keep the current sound
+
+    // the instance settings stay: chip, clock, background noise and output level
+    const auto keep = programOverride.load() ? overridePatch : currentPatch();
+    overridePatch = src.patch;
+    overridePatch.global.is6581       = keep.global.is6581;
+    overridePatch.global.ntsc         = keep.global.ntsc;
+    overridePatch.global.origNoise    = keep.global.origNoise;
+    overridePatch.global.outputGainDb = keep.global.outputGainDb;
+
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
+        auto& d = sequences[(size_t) v];
+        const auto& s = src.seq[(size_t) v];
+        for (int i = 0; i < bk::kMaxSteps; ++i)
+        {
+            d.steps[(size_t) i].store (s.steps[(size_t) i].load (std::memory_order_relaxed), std::memory_order_relaxed);
+            d.setPw (i, s.getPw (i));
+            d.setCutoff (i, s.getCutoff (i));
+        }
+        d.length = s.length.load();
+        d.loop   = s.loop.load();
+    }
+    engine.setPatch (overridePatch);
+
+    ++programGen;
+    pendingSlot = slot;
+    programOverride = true;
+    activeSlot = slot;
+    triggerAsyncUpdate();
+}
+
+void OutsiderProcessor::handleAsyncUpdate()
+{
+    const int gen  = programGen.load();
+    const int slot = pendingSlot.exchange (-1);
+    if (isSlotUsed (slot))
+    {
+        auto p = patchFromState (slotStates[(size_t) slot]);
+        const auto keep = currentPatch();
+        p.global.is6581 = keep.global.is6581;  p.global.ntsc = keep.global.ntsc;
+        p.global.origNoise = keep.global.origNoise;  p.global.outputGainDb = keep.global.outputGainDb;
+        loadPatch (p);
+        currentUserPreset = {};
+        slotSoundName = slotNames[(size_t) slot];
+        ++sequenceGeneration;
+        ++presetListGeneration;
+        ++slotListGeneration;
+    }
+    if (programGen.load() == gen)
+        programOverride = false;
+}
+
+ValueTree OutsiderProcessor::slotsToTree() const
+{
+    ValueTree t ("PROGRAMS");
+    for (int i = 0; i < kNumSlots; ++i)
+        if (isSlotUsed (i))
+        {
+            ValueTree s ("SLOT");
+            s.setProperty ("index", i, nullptr);
+            s.setProperty ("name", slotNames[(size_t) i], nullptr);
+            s.appendChild (slotStates[(size_t) i].createCopy(), nullptr);
+            t.appendChild (s, nullptr);
+        }
+    return t;
+}
+
+void OutsiderProcessor::slotsFromTree (const ValueTree& t)
+{
+    for (int i = 0; i < kNumSlots; ++i)
+    {
+        slotStates[(size_t) i] = {};
+        slotNames[(size_t) i]  = {};
+    }
+    for (auto s : t)
+    {
+        const int i = s.getProperty ("index", -1);
+        if (! isPositiveAndBelow (i, kNumSlots) || s.getNumChildren() == 0) continue;
+        slotStates[(size_t) i] = s.getChild (0).createCopy();
+        slotNames[(size_t) i]  = s.getProperty ("name").toString();
+    }
+    for (int i = 0; i < kNumSlots; ++i)
+        rebuildSlotSound (i);
+    activeSlot = -1;
+    ++slotListGeneration;
 }

@@ -75,6 +75,8 @@ Dragging over several rows in the flag columns (G, R, S, A) paints them. **Lengt
 
 **Import tracker instruments:** **···** → *Import instrument…* (or the button in the preset browser) loads a GoatTracker 2 (`.ins`) or SID-Wizard (`.swi`) instrument into the voice: ADSR, waveform/arpeggio table as steps (one step per frame), pulse and filter programs as pulse modulation or per-step tables, vibrato and transpose. Filtered instruments also set the (shared) filter type, resonance and cutoff. Tracker instruments are timed for player 1x. Chord tables, pattern commands in wave tables and detune columns are not part of an instrument file and are left out.
 
+**Program change list:** the list button next to the save button opens 128 slots that belong to your project. Select a slot and press *Store current sound* (or double-click an empty slot) to put the sound you are editing there. MIDI Program Change 1–128 then switches all voices to that sound on the next note — like an instrument change in a tracker, e.g. bass and snare alternating in one track. Chip, clock, Orig. noise and output stay as they are; empty slots are ignored. *Load* brings a slot's sound into the editor. The list is saved with the DAW project, not with presets. Use one plugin instance per track for more parts.
+
 **Orig. noise** (Global panel): off by default for a calm sound in the DAW. Off stops the oscillators of notes that have fully died away (a real SID keeps leaking a faint tone), turns the emulated analog background hiss down to digital silence and lets the chip settle quietly on load. Switch it on for the authentic chip behaviour. The setting is saved with your project but not with presets.
 
 Resize the window from the bottom-right corner; the size is saved with your project.
