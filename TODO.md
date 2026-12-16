@@ -11,6 +11,8 @@ Done in 0.7.0: version number next to the product name, program change list (MID
 
 - **Remove the PAL/NTSC switch** from the global strip: outSIDer always runs as PAL (50 Hz frames, matching tracker imports and Host sync at 125 BPM). Presets and projects saved with NTSC load as PAL; pitch stays correct (it is computed from the clock), only the sequencer tick timing changes from 60 to 50 Hz. The freed space gives the other groups in the top strip more room.
 
+- **Linux build** in the GitHub workflow (x86_64): VST3, CLAP, Standalone, optionally LV2, as `outSIDer-…-Linux.zip` with an INSTALL text. Target: Maschine+ (firmware 2.4 "Maschine Plus Lab" loads third-party VST2/VST3 Linux plugins from the SD card; Intel Atom, x86). To check on the device: CPU load (reSIDfp per instance), how the plugin's parameters appear on the Maschine+ screen without a plugin GUI, and whether presets / the program change list are reachable there. Build on an older Ubuntu for compatible glibc.
+
 ## Ideas (to evaluate first)
 
 - **SID instrument import** (own release later): analyse instruments from original C64 songs and rebuild them in outSIDer. Includes a simple player (play, jump, mute voices) as the way to find the sound; no separate stand-alone player.
