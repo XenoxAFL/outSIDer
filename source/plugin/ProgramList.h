@@ -26,6 +26,9 @@ public:
     void close();
 
     std::function<juce::String()> currentName;   // name of the sound in the editor, used for "Store"
+    std::function<void()> onImport;              // "Import instrument..." (imports, then stores into the selected slot)
+    int selectedSlot() const { return selected; }
+    void refresh() { updateButtons(); rows.repaint(); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -60,7 +63,8 @@ private:
     OutsiderProcessor& proc;
     juce::Viewport viewport;
     Rows rows { *this };
-    juce::TextButton storeButton, loadButton { "Load" }, clearButton { "Clear" }, closeButton { "Close" };
+    juce::TextButton storeButton, loadButton { "Load" }, clearButton { "Clear" }, importButton, closeButton { "Close" };
+    juce::ToggleButton pcSwitch;
     int selected = 0;
     int seenGen = -1;
 };

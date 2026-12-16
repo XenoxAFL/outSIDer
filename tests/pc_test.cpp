@@ -60,6 +60,9 @@ int main()
     const long z2 = signature (*p, 0, &r); std::printf ("PC 1 -> bass:    zc %ld rms %.4f  header '%s'\n", z2, r, p->currentSoundName().toRawUTF8());
     const long z3 = signature (*p, 7, &r); std::printf ("PC 8 empty:      zc %ld rms %.4f\n", z3, r);
 
+    p->programChangeOn = false;
+    const long z5 = signature (*p, 1, &r); std::printf ("PC off, PC 2:    zc %ld rms %.4f  (must stay bass)\n", z5, r);
+    p->programChangeOn = true;
     // project round trip
     MemoryBlock m; p->getStateInformation (m);
     std::unique_ptr<OutsiderProcessor> q (dynamic_cast<OutsiderProcessor*> (createPluginFilter()));
@@ -71,7 +74,7 @@ int main()
 
     // a user preset must not carry the list
     auto near = [] (long x, long y) { return std::abs (x - y) <= std::max (20L, y / 6); };
-    const bool ok = ! near (zs, zb) && near (z1, zs) && near (z2, zb) && near (z3, zb) && near (z4, zs)
+    const bool ok = ! near (zs, zb) && near (z1, zs) && near (z2, zb) && near (z3, zb) && near (z4, zs) && near (z5, zb)
                     && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
     std::puts (ok ? "PCTEST OK" : "PCTEST FAILED");
     p->releaseResources(); q->releaseResources();

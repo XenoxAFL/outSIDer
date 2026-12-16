@@ -3,6 +3,11 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.7.1
+
+- Program change list: **MIDI Program Change On/Off** switch, so you can try other presets while a song with program changes plays.
+- Program change list: **Import instrument…** loads a GoatTracker / SID-Wizard instrument straight into the selected slot.
+
 ### New in 0.7.0
 
 - **Program change list:** 32 slots per project (list button next to save). MIDI Program Change switches all voices to the sound in a slot, so bass and snare can alternate in one track like in a tracker. Saved with the DAW project.

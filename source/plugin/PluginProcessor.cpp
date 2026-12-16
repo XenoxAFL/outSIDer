@@ -512,6 +512,7 @@ void OutsiderProcessor::getStateInformation (MemoryBlock& destData)
     state.setProperty ("uiScale", uiScale, nullptr);
     state.setProperty ("hexView", hexView, nullptr);
     state.setProperty ("slotSound", slotSoundName, nullptr);
+    state.setProperty ("pcOn", programChangeOn.load(), nullptr);
     state.appendChild (slotsToTree(), nullptr);
 
     if (auto xml = state.createXml())
@@ -532,6 +533,8 @@ void OutsiderProcessor::setStateInformation (const void* data, int sizeInBytes)
     hexView = (bool) state.getProperty ("hexView", false);
     slotSoundName = state.getProperty ("slotSound", String()).toString();
     state.removeProperty ("slotSound", nullptr);
+    programChangeOn = (bool) state.getProperty ("pcOn", true);
+    state.removeProperty ("pcOn", nullptr);
     if (auto slots = state.getChildWithName ("PROGRAMS"); slots.isValid())
     {
         slotsFromTree (slots);
@@ -683,6 +686,7 @@ String OutsiderProcessor::importInstrument (int voice, const File& file, String&
     ++sequenceGeneration;
 
     const String name = String (imp.name).isNotEmpty() ? String (imp.name) : file.getFileNameWithoutExtension();
+    lastImportedName = name;
     auto u = [] (const char* t) { return String::fromUTF8 (t); };
     info = u ("Imported \xe2\x80\x9c") + name + u ("\xe2\x80\x9d (") + String (imp.format) + ") into voice " + String (voice + 1);
     if (imp.usesFilter)        info << u (" \xc2\xb7 filter settings replaced");
@@ -797,7 +801,7 @@ void OutsiderProcessor::rebuildSlotSound (int slot)
 
 void OutsiderProcessor::applyProgramChange (int slot)
 {
-    if (! isPositiveAndBelow (slot, kNumSlots)) return;
+    if (! isPositiveAndBelow (slot, kNumSlots) || ! programChangeOn.load()) return;
     const SpinLock::ScopedTryLockType lock (slotLock);
     if (! lock.isLocked()) return;
     const auto& src = (*slotSounds)[(size_t) slot];

@@ -49,11 +49,20 @@ ProgramList::ProgramList (OutsiderProcessor& p) : proc (p)
     storeButton.setTooltip ("Put the sound you are editing into the selected slot");
     loadButton.setTooltip ("Load the sound of the selected slot to edit it");
     clearButton.setTooltip ("Empty the selected slot");
+    importButton.setButtonText (U ("Import instrument\xe2\x80\xa6"));
+    importButton.setTooltip ("Load a GoatTracker (.ins) or SID-Wizard (.swi) instrument and store it in the selected slot");
+    importButton.onClick = [this] { if (onImport) onImport(); };
+
+    pcSwitch.setTooltip ("Off: MIDI Program Change is ignored, so you can try other presets while the song plays");
+    pcSwitch.setClickingTogglesState (true);
+    pcSwitch.onClick = [this] { proc.programChangeOn = pcSwitch.getToggleState(); repaint(); };
+    addAndMakeVisible (pcSwitch);
+
     storeButton.onClick = [this] { store(); };
     loadButton.onClick  = [this] { load(); };
     clearButton.onClick = [this] { clear(); };
     closeButton.onClick = [this] { close(); };
-    for (auto* b : { &storeButton, &loadButton, &clearButton, &closeButton })
+    for (auto* b : { &storeButton, &loadButton, &clearButton, &importButton, &closeButton })
         addAndMakeVisible (b);
 }
 
@@ -65,6 +74,7 @@ Rectangle<int> ProgramList::card() const
 void ProgramList::open()
 {
     if (proc.activeSlot.load() >= 0) selected = proc.activeSlot.load();
+    pcSwitch.setToggleState (proc.programChangeOn.load(), dontSendNotification);
     setVisible (true);
     toFront (true);
     grabKeyboardFocus();
@@ -83,12 +93,14 @@ void ProgramList::close()
 void ProgramList::resized()
 {
     auto c = card();
-    viewport.setBounds (c.getX() + 30, c.getY() + 104, c.getWidth() - 60, c.getHeight() - 104 - 80);
+    pcSwitch.setBounds (c.getRight() - 30 - 44, c.getY() + 30, 44, 24);
+    viewport.setBounds (c.getX() + 30, c.getY() + 112, c.getWidth() - 60, c.getHeight() - 112 - 80);
     rows.setSize (viewport.getWidth(), perColumn * rowH);
     const int by = c.getBottom() - 58;
     storeButton.setBounds (c.getX() + 30, by, 200, 34);
     loadButton.setBounds (storeButton.getRight() + 12, by, 100, 34);
     clearButton.setBounds (loadButton.getRight() + 12, by, 100, 34);
+    importButton.setBounds (clearButton.getRight() + 12, by, 190, 34);
     closeButton.setBounds (c.getRight() - 30 - 120, by, 120, 34);
 }
 
@@ -116,7 +128,14 @@ void ProgramList::paint (Graphics& g)
     g.setColour (faint.brighter (0.2f));
     g.setFont (fonts::get (11.0f, fonts::Weight::Medium, 0.02f));
     g.drawText (U ("Click to select \xc2\xb7 double-click: load (empty slot: store)"),
-                (int) c.getRight() - 30 - 420, (int) c.getBottom() - 58, 420 - 140, 34, Justification::centredRight, false);
+                (int) c.getX() + 30, (int) c.getY() + 84, (int) c.getWidth() - 60, 20, Justification::centredLeft, false);
+
+    // MIDI program change on/off, left of the switch
+    const bool on = proc.programChangeOn.load();
+    g.setFont (fonts::get (11.0f, fonts::Weight::Bold, 0.14f));
+    g.setColour (on ? text : dim);
+    g.drawText (on ? "MIDI PROGRAM CHANGE ON" : "MIDI PROGRAM CHANGE OFF",
+                (int) c.getRight() - 30 - 44 - 12 - 260, (int) c.getY() + 30, 260, 24, Justification::centredRight, false);
 }
 
 void ProgramList::mouseDown (const MouseEvent& e)

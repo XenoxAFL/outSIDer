@@ -100,6 +100,8 @@ public:
     juce::String currentSoundName() const;                  // name shown in the header
     std::atomic<int> slotListGeneration { 0 };              // list changed (edit or program change)
     std::atomic<int> activeSlot { -1 };                     // slot of the last program change / load
+    std::atomic<bool> programChangeOn { true };             // off: MIDI program changes are ignored (saved with the project)
+    juce::String lastImportedName;                          // name of the last imported tracker instrument
     void flushProgramChange() { handleUpdateNowIfNeeded(); }  // message thread: apply a pending program change now (tests)
 
     // ---- instrument import (GoatTracker .ins, SID-Wizard .swi) into one voice

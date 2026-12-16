@@ -44,6 +44,7 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     programsButton.onClick = [this] { programs.open(); };
     addAndMakeVisible (programsButton);
     programs.currentName = [this] { return presetButton.name; };
+    programs.onImport = [this] { importInstrument (editVoice(), true); };
 
     saveOverlay.nameExists = [] (const String& n) { return OutsiderProcessor::userPresetFile (n).existsAsFile(); };
     saveOverlay.save = [this] (const String& n, const String& c)
@@ -462,13 +463,13 @@ void OutsiderEditor::resized()
 // ---------------------------------------------------------------------------
 // Instrument import (GoatTracker / SID-Wizard)
 // ---------------------------------------------------------------------------
-void MainView::importInstrument (int voice)
+void MainView::importInstrument (int voice, bool storeInSlot)
 {
     static File lastFolder = File::getSpecialLocation (File::userHomeDirectory);
     importChooser = std::make_unique<FileChooser> ("Import instrument into voice " + String (voice + 1),
                                                    lastFolder, "*.ins;*.swi");
     importChooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
-        [safe = Component::SafePointer<MainView> (this), voice] (const FileChooser& fc)
+        [safe = Component::SafePointer<MainView> (this), voice, storeInSlot] (const FileChooser& fc)
         {
             if (safe == nullptr) return;
             const auto file = fc.getResult();
@@ -484,5 +485,13 @@ void MainView::importInstrument (int voice)
             }
             safe->selectVoice (voice);
             safe->hint.setText (info, dontSendNotification);
+            if (storeInSlot)
+            {
+                // from the program change list: the imported sound goes straight into the selected slot
+                const int slot = safe->programs.selectedSlot();
+                safe->proc.storeSlot (slot, safe->proc.lastImportedName);
+                safe->proc.loadSlot (slot);
+                safe->programs.refresh();
+            }
         });
 }
