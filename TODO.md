@@ -7,6 +7,10 @@ Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, 
 
 Done in 0.7.0: version number next to the product name, program change list (MIDI Program Change switches all voices to a stored sound).
 
+## Next build
+
+- **Remove the PAL/NTSC switch** from the global strip: outSIDer always runs as PAL (50 Hz frames, matching tracker imports and Host sync at 125 BPM). Presets and projects saved with NTSC load as PAL; pitch stays correct (it is computed from the clock), only the sequencer tick timing changes from 60 to 50 Hz. The freed space gives the other groups in the top strip more room.
+
 ## Ideas (to evaluate first)
 
 - **SID instrument import** (own release later): analyse instruments from original C64 songs and rebuild them in outSIDer. Includes a simple player (play, jump, mute voices) as the way to find the sound; no separate stand-alone player.
