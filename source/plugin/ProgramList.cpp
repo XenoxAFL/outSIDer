@@ -39,7 +39,7 @@ ProgramList::ProgramList (OutsiderProcessor& p) : proc (p)
     setWantsKeyboardFocus (true);
 
     viewport.setViewedComponent (&rows, false);
-    viewport.setScrollBarsShown (true, false);
+    viewport.setScrollBarsShown (false, false);
     viewport.setScrollBarThickness (6);
     viewport.getVerticalScrollBar().setColour (ScrollBar::thumbColourId, Colours::white.withAlpha (0.18f));
     rows.setSize (100, perColumn * rowH);
@@ -84,7 +84,7 @@ void ProgramList::resized()
 {
     auto c = card();
     viewport.setBounds (c.getX() + 30, c.getY() + 104, c.getWidth() - 60, c.getHeight() - 104 - 80);
-    rows.setSize (viewport.getWidth() - 12, perColumn * rowH);
+    rows.setSize (viewport.getWidth(), perColumn * rowH);
     const int by = c.getBottom() - 58;
     storeButton.setBounds (c.getX() + 30, by, 200, 34);
     loadButton.setBounds (storeButton.getRight() + 12, by, 100, 34);
@@ -109,7 +109,7 @@ void ProgramList::paint (Graphics& g)
 
     g.setFont (fonts::get (12.0f, fonts::Weight::Medium, 0.02f));
     g.setColour (dim);
-    g.drawText (U ("MIDI Program Change 1\xe2\x80\x93" "128 switches all voices to the sound in that slot "
+    g.drawText (U ("MIDI Program Change 1\xe2\x80\x93" "32 switches all voices to the sound in that slot "
                    "(chip, clock, noise and output stay). The list is saved with your project."),
                 (int) c.getX() + 30, (int) c.getY() + 62, (int) c.getWidth() - 60, 24, Justification::centredLeft, true);
 

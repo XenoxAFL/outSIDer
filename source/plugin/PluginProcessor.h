@@ -89,9 +89,9 @@ public:
     bk::Patch currentPatch() const;               // reads all parameters
     bk::Patch patchFromState (const juce::ValueTree& state) const;
 
-    // ---- program change list: MIDI Program Change n switches all voices to the sound in slot n.
+    // ---- program change list: MIDI Program Change 1-32 switches all voices to the sound in slot n.
     // The list belongs to the project (saved with the plugin state, not with presets).
-    static constexpr int kNumSlots = 128;
+    static constexpr int kNumSlots = 32;
     bool  isSlotUsed (int slot) const;
     juce::String slotName (int slot) const;
     void  storeSlot (int slot, const juce::String& name);  // current sound -> slot

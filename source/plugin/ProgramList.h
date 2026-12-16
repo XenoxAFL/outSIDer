@@ -2,7 +2,7 @@
 // Copyright (C) 2026  Frank "Xenox" Neumann / Particular Sound
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Program change list: 128 slots that belong to the project. MIDI Program Change n
+// Program change list: 32 slots that belong to the project. MIDI Program Change n
 // switches all voices to the sound stored in slot n.
 
 #pragma once
@@ -13,7 +13,7 @@
 // Round header button with a list symbol (next to the save button).
 struct ListIconButton final : public juce::Button
 {
-    ListIconButton() : juce::Button ("Programs") { setTooltip ("Program change list: sounds for MIDI Program Change 1-128"); }
+    ListIconButton() : juce::Button ("Programs") { setTooltip ("Program change list: sounds for MIDI Program Change 1-32"); }
     void paintButton (juce::Graphics&, bool over, bool down) override;
 };
 
@@ -47,7 +47,7 @@ private:
         int hover = -1;
     };
 
-    static constexpr int rowH = 30, perColumn = 64;
+    static constexpr int rowH = 30, perColumn = 16;
 
     juce::Rectangle<int> card() const;
     void select (int slot);
