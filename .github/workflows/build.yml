@@ -19,8 +19,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Steinberg ASIO SDK (GPLv3)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.steinberg.net/asiosdk" -OutFile asiosdk.zip -MaximumRedirection 10
+          Expand-Archive asiosdk.zip -DestinationPath asiosdk
+          $h = Get-ChildItem -Recurse -Path asiosdk -Filter iasiodrv.h | Select-Object -First 1
+          if (-not $h) { throw "iasiodrv.h not found in the ASIO SDK download" }
+          $dir = $h.Directory.Parent.FullName -replace '\\','/'
+          "ASIO_SDK=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "ASIO SDK at $dir"
+
       - name: Configure
-        run: cmake -B build -A x64 -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
+        run: cmake -B build -A x64 -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF "-DBK_ASIO_SDK_DIR=${{ env.ASIO_SDK }}"
 
       - name: Build
         run: cmake --build build --config Release --parallel --target OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone

@@ -3,6 +3,10 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.7.2
+
+- **Windows standalone: ASIO support.** In *Options → Audio/MIDI Settings* choose *ASIO* as the audio device type and select your interface's ASIO driver. (ASIO is a trademark of Steinberg Media Technologies GmbH; the ASIO SDK is used under the GPLv3.)
+
 ### New in 0.7.1
 
 - Program change list: **MIDI Program Change On/Off** switch, so you can try other presets while a song with program changes plays.

@@ -4,7 +4,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 # Universal binary (Apple Silicon + Intel). Comment out to build only for your Mac.
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 
-project(OutSIDer VERSION 0.7.1 LANGUAGES C CXX)
+project(OutSIDer VERSION 0.7.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,6 +96,18 @@ target_sources(OutSIDer PRIVATE
 target_include_directories(OutSIDer PRIVATE source/plugin)
 if(MSVC)
     target_compile_options(OutSIDer PRIVATE /utf-8 /Zc:__cplusplus)
+endif()
+
+# ASIO for the Windows standalone app. The Steinberg ASIO SDK is GPLv3 (like outSIDer)
+# but not bundled here: pass its folder with -DBK_ASIO_SDK_DIR=... (the CI downloads it).
+set(BK_ASIO_SDK_DIR "" CACHE PATH "Steinberg ASIO SDK folder (Windows, optional)")
+if(WIN32 AND BK_ASIO_SDK_DIR)
+    if(NOT EXISTS "${BK_ASIO_SDK_DIR}/common/iasiodrv.h")
+        message(FATAL_ERROR "BK_ASIO_SDK_DIR does not contain common/iasiodrv.h: ${BK_ASIO_SDK_DIR}")
+    endif()
+    target_include_directories(OutSIDer PRIVATE "${BK_ASIO_SDK_DIR}/common")
+    target_compile_definitions(OutSIDer PUBLIC JUCE_ASIO=1)
+    message(STATUS "ASIO enabled (${BK_ASIO_SDK_DIR})")
 endif()
 
 target_compile_definitions(OutSIDer PUBLIC

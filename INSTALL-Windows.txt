@@ -14,7 +14,9 @@ CLAP (Bitwig, Reaper, ...):
 
 Standalone:
   Start "outSIDer.exe" directly. Choose your audio and MIDI device
-  under "Options" in the top left corner.
+  under "Options" in the top left corner. For low latency set the
+  audio device type to "ASIO" and pick your interface's ASIO driver
+  (or ASIO4ALL / FlexASIO if your interface has none).
 
 Then let your DAW rescan its plugins. outSIDer appears under the
 manufacturer "Particular-Sound".
