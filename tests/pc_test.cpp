@@ -35,6 +35,9 @@ int main()
     p->setPlayConfigDetails (0, 2, 48000, 512);
     p->prepareToPlay (48000, 512);
 
+    std::printf ("first parameters:");
+    for (int i = 0; i < 10; ++i) std::printf (" %s |", p->getParameters()[i]->getName (40).toRawUTF8());
+    std::printf ("\n");
     int bass = -1, snare = -1;
     for (int i = 0; i < p->getNumPrograms(); ++i)
     {

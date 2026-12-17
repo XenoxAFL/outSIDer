@@ -3,6 +3,11 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.8.1
+
+- **Parameter order:** the eight main sound controls come first (Cutoff, Resonance, Attack, Decay, Sustain, Release, Pulse Width, Volume), so hosts that show "the first page" of a plug-in — like the Maschine+ — put them on their knobs. Automation in existing projects is not affected.
+- **Maschine+ panel:** pictures and instructions for an outSIDer PANEL page on Maschine+ in `tools/maschine` (needs Native Instruments' "Add a plug-in panel" example).
+
 ### New in 0.8.0
 
 - **Linux version** (x86_64): VST3, CLAP and Standalone, built on Ubuntu 22.04. Also meant for the **Maschine+** with firmware 2.4 (Maschine Plus Lab), which loads third-party VST3 plugins for Linux.

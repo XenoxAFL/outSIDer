@@ -5,6 +5,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Importer.h"
+#include <map>
 
 using namespace juce;
 
@@ -109,56 +110,83 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
 {
     AudioProcessorValueTreeState::ParameterLayout layout;
 
-    auto group = std::make_unique<AudioProcessorParameterGroup> ("global", "Global", "|");
-    group->addChild (choiceP (ids::mode, "Play Mode", { "Poly", "Mono", "Arp" }, 1));
-    group->addChild (boolP   (ids::link, "Link Voices", false));
-    group->addChild (boolP   (ids::legato, "Legato", false));
-    group->addChild (intP    (ids::arpSpeed, "Arp Speed", 1, 16, 2, [] (int v, int) { return String (v) + " Ticks"; }));
-    group->addChild (choiceP (ids::chip, "Chip", { "6581", "8580" }, 0));
-    group->addChild (choiceP (ids::tickMul, "Player Speed", { "1x", "2x", "3x", "4x", "Host" }, 0));
-    group->addChild (floatP  (ids::filterChar, "Filter Character", 0.0f, 1.0f, 0.5f, "", 2));
-    group->addChild (intP    (ids::cutoff, "Cutoff", 0, 2047, 1024));
-    group->addChild (intP    (ids::resonance, "Resonance", 0, 15, 8));
-    group->addChild (boolP   (ids::lp, "Lowpass", true));
-    group->addChild (boolP   (ids::bp, "Bandpass", false));
-    group->addChild (boolP   (ids::hp, "Highpass", false));
-    group->addChild (intP    (ids::fSweep, "Filter Sweep", -64, 64, 0, [] (int v, int) { return (v > 0 ? "+" : "") + String (v) + "/Tick"; }));
-    group->addChild (intP    (ids::volume, "Volume", 0, 15, 15));
-    group->addChild (choiceP (ids::hardRestart, "Hard Restart", { "Off", "Short", "Long", "2 Frames" }, 1));
-    group->addChild (intP    (ids::bendRange, "Pitch Bend Range", 1, 24, 2, [] (int v, int) { return String (v) + " st"; }));
-    group->addChild (floatP  (ids::gain, "Output", -24.0f, 12.0f, 0.0f, "dB", 1));
-    group->addChild (intP    (ids::fEnvA, "Filter Env Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }, envStepFromText (1)));
-    group->addChild (intP    (ids::fEnvD, "Filter Env Decay", 0, 15, 8,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
-    group->addChild (intP    (ids::fEnvS, "Filter Env Sustain", 0, 15, 0));
-    group->addChild (intP    (ids::fEnvR, "Filter Env Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
-    group->addChild (boolP   (ids::origNoise, "Original SID Noise", false));
-    group->addChild (intP    (ids::fEnvAmt, "Filter Env Amount", -2047, 2047, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
-    layout.add (std::move (group));
+    // all parameters by id; the groups below decide the order hosts see
+    std::map<String, std::unique_ptr<RangedAudioParameter>> all;
+    StringArray globalOrder;
+    std::array<StringArray, bk::kNumVoices> voiceOrder;
+    auto put = [&all] (std::unique_ptr<RangedAudioParameter> prm, StringArray& order)
+    {
+        order.add (prm->getParameterID());
+        all[prm->getParameterID()] = std::move (prm);
+    };
+    put (choiceP (ids::mode, "Play Mode", { "Poly", "Mono", "Arp" }, 1), globalOrder);
+    put (boolP   (ids::link, "Link Voices", false), globalOrder);
+    put (boolP   (ids::legato, "Legato", false), globalOrder);
+    put (intP    (ids::arpSpeed, "Arp Speed", 1, 16, 2, [] (int v, int) { return String (v) + " Ticks"; }), globalOrder);
+    put (choiceP (ids::chip, "Chip", { "6581", "8580" }, 0), globalOrder);
+    put (choiceP (ids::tickMul, "Player Speed", { "1x", "2x", "3x", "4x", "Host" }, 0), globalOrder);
+    put (floatP  (ids::filterChar, "Filter Character", 0.0f, 1.0f, 0.5f, "", 2), globalOrder);
+    put (intP    (ids::cutoff, "Cutoff", 0, 2047, 1024), globalOrder);
+    put (intP    (ids::resonance, "Resonance", 0, 15, 8), globalOrder);
+    put (boolP   (ids::lp, "Lowpass", true), globalOrder);
+    put (boolP   (ids::bp, "Bandpass", false), globalOrder);
+    put (boolP   (ids::hp, "Highpass", false), globalOrder);
+    put (intP    (ids::fSweep, "Filter Sweep", -64, 64, 0, [] (int v, int) { return (v > 0 ? "+" : "") + String (v) + "/Tick"; }), globalOrder);
+    put (intP    (ids::volume, "Volume", 0, 15, 15), globalOrder);
+    put (choiceP (ids::hardRestart, "Hard Restart", { "Off", "Short", "Long", "2 Frames" }, 1), globalOrder);
+    put (intP    (ids::bendRange, "Pitch Bend Range", 1, 24, 2, [] (int v, int) { return String (v) + " st"; }), globalOrder);
+    put (floatP  (ids::gain, "Output", -24.0f, 12.0f, 0.0f, "dB", 1), globalOrder);
+    put (intP    (ids::fEnvA, "Filter Env Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }, envStepFromText (1)), globalOrder);
+    put (intP    (ids::fEnvD, "Filter Env Decay", 0, 15, 8,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)), globalOrder);
+    put (intP    (ids::fEnvS, "Filter Env Sustain", 0, 15, 0), globalOrder);
+    put (intP    (ids::fEnvR, "Filter Env Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)), globalOrder);
+    put (boolP   (ids::origNoise, "Original SID Noise", false), globalOrder);
+    put (intP    (ids::fEnvAmt, "Filter Env Amount", -2047, 2047, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }), globalOrder);
 
     for (int v = 0; v < bk::kNumVoices; ++v)
     {
         const String n = "V" + String (v + 1) + " ";
+        put (boolP (ids::v (v, "on"), n + "On", v == 0), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "atk"), n + "Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }, envStepFromText (1)), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "dec"), n + "Decay", 0, 15, 9,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "sus"), n + "Sustain", 0, 15, 10), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "rel"), n + "Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "transpose"), n + "Transpose", -36, 36, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }), voiceOrder[(size_t) v]);
+        put (floatP (ids::v (v, "detune"), n + "Detune", -100.0f, 100.0f, 0.0f, "ct"), voiceOrder[(size_t) v]);
+        put (boolP (ids::v (v, "filter"), n + "Filter", false), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "pwStart"), n + "Pulse Width", 0, 4095, 2048, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw), voiceOrder[(size_t) v]);
+        put (choiceP (ids::v (v, "pwMode"), n + "PW Mode", { "Static", "Ping-Pong", "Rising" }, 0), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "pwSpeed"), n + "PW Speed", 0, 255, 32), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "pwMin"), n + "PW Min", 0, 4095, 512,  [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "pwMax"), n + "PW Max", 0, 4095, 3584, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw), voiceOrder[(size_t) v]);
+        put (floatP (ids::v (v, "vibDepth"), n + "Vibrato Depth", 0.0f, 100.0f, 0.0f, "ct"), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "vibSpeed"), n + "Vibrato Speed", 2, 64, 8, [] (int x, int) { return String (x) + " Ticks"; }), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "vibDelay"), n + "Vibrato Delay", 0, 100, 10, [] (int x, int) { return String (x) + " Ticks"; }), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "glide"), n + "Glide", 0, 64, 0, [] (int x, int) { return x == 0 ? String ("Off") : String (x) + " Ticks"; }), voiceOrder[(size_t) v]);
+        put (intP  (ids::v (v, "seqSpeed"), n + "Seq Speed", 1, 16, 1, [] (int x, int) { return String (x) + " Tick" + (x > 1 ? "s" : ""); }), voiceOrder[(size_t) v]);
+    }
+
+    // The first eight parameters are the main sound controls. Hosts that show
+    // "the first page" of a plug-in (e.g. the Maschine+ panel) get these on their knobs.
+    const StringArray mainIds { ids::cutoff, ids::resonance, ids::v (0, "atk"), ids::v (0, "dec"),
+                                ids::v (0, "sus"), ids::v (0, "rel"), ids::v (0, "pwStart"), ids::volume };
+    auto take = [&all] (const String& id) { auto prm = std::move (all[id]); all.erase (id); return prm; };
+
+    auto mainGroup = std::make_unique<AudioProcessorParameterGroup> ("main", "Main", "|");
+    for (const auto& id : mainIds) mainGroup->addChild (take (id));
+    layout.add (std::move (mainGroup));
+
+    auto group = std::make_unique<AudioProcessorParameterGroup> ("global", "Global", "|");
+    for (const auto& id : globalOrder) if (all.count (id) != 0) group->addChild (take (id));
+    layout.add (std::move (group));
+
+    for (int v = 0; v < bk::kNumVoices; ++v)
+    {
         auto g = std::make_unique<AudioProcessorParameterGroup> ("voice" + String (v + 1), "Voice " + String (v + 1), "|");
-        g->addChild (boolP (ids::v (v, "on"), n + "On", v == 0));
-        g->addChild (intP  (ids::v (v, "atk"), n + "Attack", 0, 15, 0,  [] (int x, int) { return msText (attackMs[x & 15]); }, envStepFromText (1)));
-        g->addChild (intP  (ids::v (v, "dec"), n + "Decay", 0, 15, 9,   [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
-        g->addChild (intP  (ids::v (v, "sus"), n + "Sustain", 0, 15, 10));
-        g->addChild (intP  (ids::v (v, "rel"), n + "Release", 0, 15, 4, [] (int x, int) { return msText (attackMs[x & 15] * 3); }, envStepFromText (3)));
-        g->addChild (intP  (ids::v (v, "transpose"), n + "Transpose", -36, 36, 0, [] (int x, int) { return (x > 0 ? "+" : "") + String (x); }));
-        g->addChild (floatP (ids::v (v, "detune"), n + "Detune", -100.0f, 100.0f, 0.0f, "ct"));
-        g->addChild (boolP (ids::v (v, "filter"), n + "Filter", false));
-        g->addChild (intP  (ids::v (v, "pwStart"), n + "Pulse Width", 0, 4095, 2048, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw));
-        g->addChild (choiceP (ids::v (v, "pwMode"), n + "PW Mode", { "Static", "Ping-Pong", "Rising" }, 0));
-        g->addChild (intP  (ids::v (v, "pwSpeed"), n + "PW Speed", 0, 255, 32));
-        g->addChild (intP  (ids::v (v, "pwMin"), n + "PW Min", 0, 4095, 512,  [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw));
-        g->addChild (intP  (ids::v (v, "pwMax"), n + "PW Max", 0, 4095, 3584, [] (int x, int) { return String (x * 100.0f / 4096.0f, 1) + " %"; }, percentToPw));
-        g->addChild (floatP (ids::v (v, "vibDepth"), n + "Vibrato Depth", 0.0f, 100.0f, 0.0f, "ct"));
-        g->addChild (intP  (ids::v (v, "vibSpeed"), n + "Vibrato Speed", 2, 64, 8, [] (int x, int) { return String (x) + " Ticks"; }));
-        g->addChild (intP  (ids::v (v, "vibDelay"), n + "Vibrato Delay", 0, 100, 10, [] (int x, int) { return String (x) + " Ticks"; }));
-        g->addChild (intP  (ids::v (v, "glide"), n + "Glide", 0, 64, 0, [] (int x, int) { return x == 0 ? String ("Off") : String (x) + " Ticks"; }));
-        g->addChild (intP  (ids::v (v, "seqSpeed"), n + "Seq Speed", 1, 16, 1, [] (int x, int) { return String (x) + " Tick" + (x > 1 ? "s" : ""); }));
+        for (const auto& id : voiceOrder[(size_t) v]) if (all.count (id) != 0) g->addChild (take (id));
         layout.add (std::move (g));
     }
+    jassert (all.empty());
     return layout;
 }
 
