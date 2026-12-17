@@ -225,10 +225,57 @@ def knob_strip(path):
     surf.write_to_png(str(path))
 
 
+def promo(path, scale=4):
+    """The start picture without knobs (for the manual and promotion), scale x 480 x 237."""
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W * scale, H * scale)
+    ctx = cairo.Context(surf)
+    ctx.scale(scale, scale)
+    ctx.set_source_rgb(*rgb(BG))
+    ctx.paint()
+
+    # sequencer band behind everything, centred on the logo
+    ctx.save()
+    ctx.translate(0, 46)
+    sequencer_band(ctx)
+    ctx.restore()
+
+    blocks(ctx, 10, 16, [(18, 70, "red"), (92, 46, "lightred"), (142, 96, "orange"), (242, 40, "yellow"),
+                         (286, 84, "lightgreen"), (374, 88, "green")])
+    blocks(ctx, 30, 16, [(18, 40, "cyan"), (62, 110, "lightblue"), (176, 58, "blue"), (238, 92, "purple"),
+                         (334, 44, "lightgrey"), (382, 80, "grey")])
+
+    font(ctx, 40)
+    parts = [("out", TEXT), ("SID", ACCENT), ("er", TEXT)]
+    total = sum(text_width(ctx, p) for p, _ in parts) + 2 * 0.8
+    x = (W - total) / 2
+    for p, c in parts:
+        draw_text(ctx, p, x, 118, c)
+        x += text_width(ctx, p) + 0.8
+    font(ctx, 10.5, bold=False)
+    draw_text(ctx, "SID 6581 \u00b7 8580 SYNTHESIZER", 240, 138, DIM, tracking=1.4, align="center")
+
+    blocks(ctx, 172, 20, [(18, 104, "darkgrey"), (126, 36, "lightred"), (166, 78, "cyan"), (248, 100, "orange"),
+                          (352, 110, "yellow")])
+    y, h = 196, 20
+    blocks(ctx, y, h, [(18, 62, "purple"), (84, 70, "green")])
+    rounded(ctx, 158, y, 92, h, 3)
+    ctx.set_source_rgb(*rgb((0x26, 0x26, 0x26)))
+    ctx.fill()
+    rounded(ctx, 254, y, 66, h, 3)
+    ctx.set_source_rgb(*rgb((0xd9, 0xd9, 0xd9)))
+    ctx.fill()
+    font(ctx, 13.5)
+    draw_text(ctx, "Particular", 204, y + 14.5, TEXT, align="center")
+    draw_text(ctx, "Sound", 287, y + 14.5, (0x11, 0x11, 0x11), align="center")
+    blocks(ctx, y, h, [(324, 56, "lightblue"), (384, 78, "lightgreen")])
+    surf.write_to_png(str(path))
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     out.mkdir(parents=True, exist_ok=True)
     background_left(out / "outsider-background-left.png")
     background_right(out / "outsider-background-right.png")
     knob_strip(out / "outsider-knob.png")
+    promo(out / "outsider-start-screen.png")
     print("written to", out)
