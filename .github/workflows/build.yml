@@ -79,9 +79,44 @@ jobs:
           name: outSIDer-macOS
           path: outSIDer-macOS.zip
 
+  linux:
+    # Ubuntu 22.04 (glibc 2.35) so the plugin also runs on older systems, e.g. Maschine+ (x86_64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libasound2-dev libjack-jackd2-dev libfreetype6-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
+
+      - name: Build
+        run: cmake --build build --parallel --target OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone
+
+      - name: Package
+        run: |
+          out=outSIDer-Linux
+          mkdir -p "$out"
+          cp -R build/OutSIDer_artefacts/Release/VST3/outSIDer.vst3 "$out/"
+          cp build/OutSIDer_artefacts/Release/CLAP/outSIDer.clap "$out/"
+          cp build/OutSIDer_artefacts/Release/Standalone/outSIDer "$out/"
+          strip --strip-unneeded "$out/outSIDer" "$out/outSIDer.clap" "$out"/outSIDer.vst3/Contents/x86_64-linux/outSIDer.so
+          cp INSTALL-Linux.txt LICENSE "$out/"
+          tar -czf outSIDer-Linux.tar.gz "$out"
+          ls -la "$out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outSIDer-Linux
+          path: outSIDer-Linux.tar.gz
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos]
+    needs: [windows, macos, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -97,13 +132,14 @@ jobs:
           cd dist
           (cd outSIDer-Windows && zip -qr "../outSIDer-${GITHUB_REF_NAME}-Windows.zip" .)
           mv outSIDer-macOS/outSIDer-macOS.zip "outSIDer-${GITHUB_REF_NAME}-macOS.zip"
+          mv outSIDer-Linux/outSIDer-Linux.tar.gz "outSIDer-${GITHUB_REF_NAME}-Linux.tar.gz"
           ls -la
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files="dist/outSIDer-${GITHUB_REF_NAME}-Windows.zip dist/outSIDer-${GITHUB_REF_NAME}-macOS.zip"
+          files="dist/outSIDer-${GITHUB_REF_NAME}-Windows.zip dist/outSIDer-${GITHUB_REF_NAME}-macOS.zip dist/outSIDer-${GITHUB_REF_NAME}-Linux.tar.gz"
           # release created by hand on github.com: just attach the packages
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $files --clobber

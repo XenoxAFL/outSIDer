@@ -10,13 +10,13 @@ using namespace juce;
 
 namespace
 {
-    const char* globalIds[24] = {
-        ids::mode, ids::link, ids::legato, ids::arpSpeed, ids::chip, ids::clock, ids::tickMul,
+    const char* globalIds[23] = {
+        ids::mode, ids::link, ids::legato, ids::arpSpeed, ids::chip, ids::tickMul,
         ids::filterChar, ids::cutoff, ids::resonance, ids::lp, ids::bp, ids::hp, ids::fSweep,
         ids::volume, ids::hardRestart, ids::bendRange, ids::gain,
         ids::fEnvA, ids::fEnvD, ids::fEnvS, ids::fEnvR, ids::fEnvAmt, ids::origNoise };
 
-    enum G { gMode, gLink, gLegato, gArp, gChip, gClock, gTick, gFChar, gCut, gRes, gLp, gBp, gHp,
+    enum G { gMode, gLink, gLegato, gArp, gChip, gTick, gFChar, gCut, gRes, gLp, gBp, gHp,
              gSweep, gVol, gHR, gBend, gGain, gEnvA, gEnvD, gEnvS, gEnvR, gEnvAmt, gOrigNoise };
     enum V { vOn, vAtk, vDec, vSus, vRel, vTrans, vDetune, vFilter, vPwStart, vPwMode, vPwSpeed,
              vPwMin, vPwMax, vVibDepth, vVibSpeed, vVibDelay, vGlide, vSeqSpeed };
@@ -115,7 +115,6 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
     group->addChild (boolP   (ids::legato, "Legato", false));
     group->addChild (intP    (ids::arpSpeed, "Arp Speed", 1, 16, 2, [] (int v, int) { return String (v) + " Ticks"; }));
     group->addChild (choiceP (ids::chip, "Chip", { "6581", "8580" }, 0));
-    group->addChild (choiceP (ids::clock, "Clock", { "PAL", "NTSC" }, 0));
     group->addChild (choiceP (ids::tickMul, "Player Speed", { "1x", "2x", "3x", "4x", "Host" }, 0));
     group->addChild (floatP  (ids::filterChar, "Filter Character", 0.0f, 1.0f, 0.5f, "", 2));
     group->addChild (intP    (ids::cutoff, "Cutoff", 0, 2047, 1024));
@@ -167,7 +166,7 @@ OutsiderProcessor::OutsiderProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "OUTSIDER", createLayout())
 {
-    for (int i = 0; i < 24; ++i)
+    for (int i = 0; i < 23; ++i)
         gp[i] = apvts.getRawParameterValue (globalIds[i]);
 
     for (int v = 0; v < bk::kNumVoices; ++v)
@@ -189,7 +188,7 @@ bool OutsiderProcessor::isBusesLayoutSupported (const BusesLayout& layouts) cons
 namespace
 {
     // raw parameter values in the order of globalIds / ids::voiceParams
-    struct RawValues { float g[24] {}; float v[bk::kNumVoices][18] {}; };
+    struct RawValues { float g[23] {}; float v[bk::kNumVoices][18] {}; };
 
     bk::Patch patchFromRaw (const RawValues& r)
     {
@@ -205,7 +204,7 @@ namespace
     g.legato      = b (gp[gLegato]);
     g.arpSpeed    = i (gp[gArp]);
     g.is6581      = i (gp[gChip]) == 0;
-    g.ntsc        = i (gp[gClock]) == 1;
+    g.ntsc        = false;   // always PAL (the PAL/NTSC switch was removed in 0.8.0)
     g.tickMul     = i (gp[gTick]) + 1;
     g.filterChar  = f (gp[gFChar]);
     g.cutoff      = i (gp[gCut]);
@@ -255,7 +254,7 @@ namespace
 bk::Patch OutsiderProcessor::currentPatch() const
 {
     RawValues r;
-    for (int k = 0; k < 24; ++k) r.g[k] = gp[k]->load (std::memory_order_relaxed);
+    for (int k = 0; k < 23; ++k) r.g[k] = gp[k]->load (std::memory_order_relaxed);
     for (int v = 0; v < bk::kNumVoices; ++v)
         for (int k = 0; k < 18; ++k) r.v[v][k] = vp[(size_t) v].p[(size_t) k]->load (std::memory_order_relaxed);
     return patchFromRaw (r);
@@ -273,7 +272,7 @@ bk::Patch OutsiderProcessor::patchFromState (const ValueTree& state) const
         return 0.0f;
     };
     RawValues r;
-    for (int k = 0; k < 24; ++k) r.g[k] = value (globalIds[k]);
+    for (int k = 0; k < 23; ++k) r.g[k] = value (globalIds[k]);
     for (int v = 0; v < bk::kNumVoices; ++v)
         for (int k = 0; k < 18; ++k) r.v[v][k] = value (ids::v (v, ids::voiceParams[k].toRawUTF8()));
     return patchFromRaw (r);
@@ -294,7 +293,6 @@ void OutsiderProcessor::loadPatch (const bk::Patch& p)
     set (ids::legato, bf (g.legato));
     set (ids::arpSpeed, (float) g.arpSpeed);
     set (ids::chip, g.is6581 ? 0.0f : 1.0f);
-    set (ids::clock, g.ntsc ? 1.0f : 0.0f);
     set (ids::tickMul, (float) (g.tickMul - 1));
     set (ids::filterChar, g.filterChar);
     set (ids::cutoff, (float) g.cutoff);
@@ -732,7 +730,7 @@ void OutsiderProcessor::clearSlot (int slot)
 bool OutsiderProcessor::loadSlot (int slot)
 {
     if (! isSlotUsed (slot)) return false;
-    // keep the instance settings (chip, clock, noise, output) like a program change does
+    // keep the instance settings (chip, noise, output) like a program change does
     const auto keep = currentPatch();
     applyState (slotStates[(size_t) slot].createCopy());
     auto p = currentPatch();
@@ -807,7 +805,7 @@ void OutsiderProcessor::applyProgramChange (int slot)
     const auto& src = (*slotSounds)[(size_t) slot];
     if (! src.used) return;   // empty slot: keep the current sound
 
-    // the instance settings stay: chip, clock, background noise and output level
+    // the instance settings stay: chip, background noise and output level
     const auto keep = programOverride.load() ? overridePatch : currentPatch();
     overridePatch = src.patch;
     overridePatch.global.is6581       = keep.global.is6581;

@@ -53,9 +53,9 @@ private:
 
     // global strip
     PanelBox globalPanel;
-    Caption modeCap { "Play Mode" }, chipCap { "Chip" }, clockCap { "Clock" }, tickCap { "Player" },
+    Caption modeCap { "Play Mode" }, chipCap { "Chip" }, tickCap { "Player" },
             hrCap { "Hard Restart" }, legatoCap { "Legato" };
-    std::unique_ptr<ChoiceSegmented> modeSeg, chipSeg, clockSeg, tickSeg, hrSeg;
+    std::unique_ptr<ChoiceSegmented> modeSeg, chipSeg, tickSeg, hrSeg;
     juce::ToggleButton legatoSwitch;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> legatoAtt;
 

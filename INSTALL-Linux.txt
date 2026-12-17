@@ -1,0 +1,34 @@
+outSIDer – Installation on Linux (x86_64)
+==========================================
+
+Unpack the archive:
+
+  tar -xzf outSIDer-*-Linux.tar.gz
+
+VST3:
+  Copy the folder "outSIDer.vst3" to
+  ~/.vst3/            (only for you)
+  or /usr/lib/vst3/   (for all users, needs sudo)
+
+CLAP:
+  Copy "outSIDer.clap" to
+  ~/.clap/            (only for you)
+  or /usr/lib/clap/   (for all users, needs sudo)
+
+Standalone:
+  Start "outSIDer" directly (make it executable with chmod +x if needed).
+  Choose the audio (ALSA or JACK) and MIDI device under "Options".
+
+Then let your DAW rescan its plugins (Bitwig, Reaper, Ardour, ...).
+outSIDer appears under the manufacturer "Particular-Sound".
+
+Maschine+ (firmware 2.4, Maschine Plus Lab):
+  The Maschine+ loads third-party VST3 plugins for Linux from its SD card.
+  Copy the folder "outSIDer.vst3" to the plugin location described in the
+  Maschine Plus Lab manual, then select outSIDer in a sound's plugin menu.
+
+Required libraries (normally already installed): ALSA, FreeType, fontconfig,
+X11 (libX11, libXext, libXrandr, libXinerama, libXcursor, libXcomposite).
+Built on Ubuntu 22.04 (glibc 2.35); older systems may not run it.
+
+outSIDer is free software under the GNU GPL v3 (see LICENSE).

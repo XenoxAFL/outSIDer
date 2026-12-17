@@ -3,6 +3,11 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.8.0
+
+- **Linux version** (x86_64): VST3, CLAP and Standalone, built on Ubuntu 22.04. Also meant for the **Maschine+** with firmware 2.4 (Maschine Plus Lab), which loads third-party VST3 plugins for Linux.
+- **PAL/NTSC switch removed:** outSIDer always uses PAL timing (50 Hz), like the tracker imports and Host sync. Presets and projects saved with NTSC load as PAL; pitch stays the same, the sequencer ticks run at 50 instead of 60 Hz.
+
 ### New in 0.7.2
 
 - **Windows standalone: ASIO support.** In *Options → Audio/MIDI Settings* choose *ASIO* as the audio device type and select your interface's ASIO driver. (ASIO is a trademark of Steinberg Media Technologies GmbH; the ASIO SDK is used under the GPLv3.)
@@ -33,6 +38,7 @@ Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequen
 |---|---|---|
 | Windows 10/11 (64 bit) | `outSIDer-…-Windows.zip` | VST3, CLAP, Standalone |
 | macOS 12+ (Apple Silicon and Intel) | `outSIDer-…-macOS.zip` | AU, VST3, CLAP, Standalone |
+| Linux x86_64 (Ubuntu 22.04 or newer, Maschine+) | `outSIDer-…-Linux.tar.gz` | VST3, CLAP, Standalone |
 
 Each package contains an `INSTALL` text file with step-by-step instructions.
 

@@ -10,7 +10,7 @@ Formats: **AU** (Logic), **VST3** (Ableton and others), **CLAP**, **Standalone**
 
 <img width="971" height="774" alt="outSIDer_InstrumentListv0 7 1" src="https://github.com/user-attachments/assets/2065038f-9355-4aca-9246-0c365ef265a0" />
 
-**Download:** ready-to-use packages for Windows and macOS are on the [Releases page](https://github.com/XenoxAFL/outSIDer/releases/latest).
+**Download:** ready-to-use packages for Windows, macOS and Linux are on the [Releases page](https://github.com/XenoxAFL/outSIDer/releases/latest).
 
 ---
 
@@ -46,14 +46,15 @@ The repository contains a workflow (`.github/workflows/build.yml`) that builds o
 
 - **Windows:** VST3, CLAP and Standalone (64 bit, built with Visual Studio)
 - **macOS:** AU, VST3, CLAP and Standalone as a universal binary (Apple Silicon and Intel)
+- **Linux:** VST3, CLAP and Standalone (x86_64, built on Ubuntu 22.04; also for the Maschine+)
 
-After a push, open the repository on GitHub → **Actions** → the latest run → **Artifacts**, and download `outSIDer-Windows` or `outSIDer-macOS`. Each package contains an installation guide (`INSTALL-Windows.txt` / `INSTALL-macOS.txt`) and can be passed on as it is.
+After a push, open the repository on GitHub → **Actions** → the latest run → **Artifacts**, and download `outSIDer-Windows`, `outSIDer-macOS` or `outSIDer-Linux`. Each package contains an installation guide (`INSTALL-Windows.txt` / `INSTALL-macOS.txt` / `INSTALL-Linux.txt`) and can be passed on as it is.
 
 ---
 
 ## Quick guide
 
-**Top:** play mode (Poly / Mono / Arp), chip model, clock (PAL/NTSC), player speed (multispeed 1x–4x, or **Host**: the sequencer follows the DAW tempo, at 125 BPM one tick is exactly one PAL frame and a 16th note is 6 ticks), hard restart (Off, Short = test bit, Long = 1 frame, 2 Frames) and legato.
+**Top:** play mode (Poly / Mono / Arp), chip model (6581 / 8580, always PAL timing), player speed (multispeed 1x–4x, or **Host**: the sequencer follows the DAW tempo, at 125 BPM one tick is exactly one PAL frame and a 16th note is 6 ticks), hard restart (Off, Short = test bit, Long = 1 frame, 2 Frames) and legato.
 
 **Middle:** the sound of the selected voice (envelope, pitch, pulse width, vibrato), the SID filter with its own envelope (attack, decay, sustain, release and a positive or negative amount), and global settings. Pick the voice with **1 / 2 / 3**, or just click into its sequence. Double-click any knob to reset it. Hold **Shift** while dragging for fine adjustment. Knob values can be typed in their unit: "120" on Attack picks the nearest SID step (100 ms), "1.5 s", "25 %", "+12 ct" and "8 Ticks" work as well.
 

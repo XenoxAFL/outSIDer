@@ -122,7 +122,7 @@ void ProgramList::paint (Graphics& g)
     g.setFont (fonts::get (12.0f, fonts::Weight::Medium, 0.02f));
     g.setColour (dim);
     g.drawText (U ("MIDI Program Change 1\xe2\x80\x93" "32 switches all voices to the sound in that slot "
-                   "(chip, clock, noise and output stay). The list is saved with your project."),
+                   "(chip, noise and output stay). The list is saved with your project."),
                 (int) c.getX() + 30, (int) c.getY() + 62, (int) c.getWidth() - 60, 24, Justification::centredLeft, true);
 
     g.setColour (faint.brighter (0.2f));

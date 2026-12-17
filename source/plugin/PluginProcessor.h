@@ -18,7 +18,6 @@ namespace ids
     inline constexpr const char* legato      = "legato";
     inline constexpr const char* arpSpeed    = "arpSpeed";
     inline constexpr const char* chip        = "chip";
-    inline constexpr const char* clock       = "clock";
     inline constexpr const char* tickMul     = "tickMul";
     inline constexpr const char* filterChar  = "filterChar";
     inline constexpr const char* cutoff      = "cutoff";
@@ -162,7 +161,7 @@ private:
     // cached raw parameter pointers
     struct VoiceParams { std::array<std::atomic<float>*, 18> p {}; };
     std::array<VoiceParams, bk::kNumVoices> vp;
-    std::atomic<float>* gp[24] {};
+    std::atomic<float>* gp[23] {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OutsiderProcessor)
 };

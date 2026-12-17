@@ -7,11 +7,9 @@ Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, 
 
 Done in 0.7.0: version number next to the product name, program change list (MIDI Program Change switches all voices to a stored sound).
 
-## Next build
+Done in 0.7.1/0.7.2: program change on/off switch and import in the list, ASIO for the Windows standalone.
 
-- **Remove the PAL/NTSC switch** from the global strip: outSIDer always runs as PAL (50 Hz frames, matching tracker imports and Host sync at 125 BPM). Presets and projects saved with NTSC load as PAL; pitch stays correct (it is computed from the clock), only the sequencer tick timing changes from 60 to 50 Hz. The freed space gives the other groups in the top strip more room.
-
-- **Linux build** in the GitHub workflow (x86_64): VST3, CLAP, Standalone, optionally LV2, as `outSIDer-…-Linux.zip` with an INSTALL text. Target: Maschine+ (firmware 2.4 "Maschine Plus Lab" loads third-party VST2/VST3 Linux plugins from the SD card; Intel Atom, x86). To check on the device: CPU load (reSIDfp per instance), how the plugin's parameters appear on the Maschine+ screen without a plugin GUI, and whether presets / the program change list are reachable there. Build on an older Ubuntu for compatible glibc.
+Done in 0.8.0: PAL/NTSC switch removed (always PAL), Linux build (x86_64) for Linux DAWs and Maschine+. To check on the Maschine+: CPU load per instance, how parameters appear without the plugin GUI, presets / program change list.
 
 ## Ideas (to evaluate first)
 
