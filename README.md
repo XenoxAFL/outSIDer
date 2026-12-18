@@ -12,6 +12,8 @@ Formats: **AU** (Logic), **VST3** (Ableton and others), **CLAP**, **Standalone**
 
 **Download:** ready-to-use packages for Windows, macOS and Linux are on the [Releases page](https://github.com/XenoxAFL/outSIDer/releases/latest).
 
+If you like my work, buy me a coffee: https://buymeacoffee.com/xenox_particularsound
+
 ---
 
 ## Building on macOS
