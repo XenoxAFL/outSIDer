@@ -686,10 +686,54 @@ void SidEngine::runEventsAt (int64_t cycle)
     }
 }
 
+bool SidEngine::chipIsQuiet() const
+{
+    if (patch.global.origNoise || ! held.empty())
+        return false;
+    for (const auto& vc : voices)
+        if (vc.keyDown || vc.startAt >= 0 || (vc.running && ! vc.parked))
+            return false;
+    return true;
+}
+
 void SidEngine::render (float* out, int numSamples)
 {
     if (sid == nullptr)
     {
+        std::fill (out, out + numSamples, 0.0f);
+        return;
+    }
+
+    // Idle: when no voice can sound (all released and parked, clean mode) for a moment,
+    // stop clocking the chip. The timeline and the tick events keep running, so nothing
+    // changes when a note comes; this saves nearly all CPU while the plug-in is silent.
+    if (chipIsQuiet())
+    {
+        if (quietSince < 0) quietSince = now;
+        if (! idle && now - quietSince > (int64_t) (0.25 * clockHz))
+            idle = true;
+    }
+    else
+    {
+        quietSince = -1;
+        idle = false;
+    }
+    if (idle)
+    {
+        const double exact = numSamples * cyclesPerSample + cycleFrac;
+        const int64_t cycles = (int64_t) exact;
+        cycleFrac = exact - (double) cycles;
+        const int64_t end = now + cycles;
+        for (int guard = 0; guard < 100000; ++guard)
+        {
+            const int64_t ev = nextEventCycle();
+            if (ev > end) break;
+            now = std::max (now, ev);
+            runEventsAt (now);
+        }
+        now = end;
+        fifoCount = 0;
+        fifoRead = fifoWrite;
         std::fill (out, out + numSamples, 0.0f);
         return;
     }

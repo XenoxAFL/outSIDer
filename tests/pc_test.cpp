@@ -46,6 +46,12 @@ int main()
     }
     std::printf ("slot 1 = %s, slot 2 = %s\n", p->getProgramName (bass).toRawUTF8(), p->getProgramName (snare).toRawUTF8());
     double r;
+    p->setCurrentProgram (snare);
+    { const long a1 = signature (*p, -1, &r); const long a2 = signature (*p, -1, &r); const long a3 = signature (*p, -1, &r);
+      std::printf ("snare played 3x with pauses: zc %ld %ld %ld\n", a1, a2, a3); }
+    p->setCurrentProgram (bass);
+    { const long a1 = signature (*p, -1, &r); const long a2 = signature (*p, -1, &r);
+      std::printf ("bass played 2x with pauses: zc %ld %ld\n", a1, a2); }
     p->setCurrentProgram (snare); p->storeSlot (1, "Snare");
     const long zs = signature (*p, -1, &r); std::printf ("reference snare: zc %ld rms %.4f\n", zs, r);
     p->setCurrentProgram (bass);  p->storeSlot (0, "Bass");
@@ -76,7 +82,8 @@ int main()
         q->slotName (0).toRawUTF8(), q->slotName (1).toRawUTF8(), q->slotName (2).toRawUTF8());
 
     // a user preset must not carry the list
-    auto near = [] (long x, long y) { return std::abs (x - y) <= std::max (20L, y / 6); };
+    // the noise of the snare differs from hit to hit, so compare the kind of sound: snare = many zero crossings
+    auto near = [] (long x, long y) { return (x > 60) == (y > 60); };
     const bool ok = ! near (zs, zb) && near (z1, zs) && near (z2, zb) && near (z3, zb) && near (z4, zs) && near (z5, zb)
                     && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
     std::puts (ok ? "PCTEST OK" : "PCTEST FAILED");

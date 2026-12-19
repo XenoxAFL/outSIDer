@@ -175,7 +175,7 @@ def background_right(path):
     blocks(ctx, y, h, [(324, 56, "lightblue"), (384, 78, "lightgreen")])
 
     font(ctx, 10, bold=False)
-    draw_text(ctx, "SID 6581 \u00b7 8580 SYNTHESIZER \u00b7 v0.8", 240, 62, DIM, tracking=1.2, align="center", alpha=0.8)
+    draw_text(ctx, "SID 6581 \u00b7 8580 SYNTHESIZER", 240, 62, DIM, tracking=1.2, align="center", alpha=0.8)
 
     knob_furniture(ctx, ["SUSTAIN", "RELEASE", "PULSE WIDTH", "VOLUME"])
     surf.write_to_png(str(path))

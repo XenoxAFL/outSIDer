@@ -3,6 +3,11 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.9.1
+
+- **Much less CPU while silent:** when no note sounds (all voices released, Orig. noise off), outSIDer stops clocking the SID emulation after a quarter of a second. On Maschine+ and with many instances in a DAW this saves almost all CPU of idle instances. The sound does not change.
+- Maschine+ panel picture without a fixed version number.
+
 ### New in 0.9.0
 
 - **Refined look:** screws in the panel corners, more depth (soft light from the top, a fine grain, recessed tracker and value windows), a thin frame around the Particular-Sound logo and a strip of C64 colour blocks under the header.

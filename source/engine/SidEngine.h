@@ -76,6 +76,10 @@ private:
         uint64_t age        = 0;        // for voice stealing
     };
 
+    bool chipIsQuiet() const;                // no voice can make a sound (clean mode)
+    int64_t quietSince = -1;                 // cycle since which the chip is quiet
+    bool idle = false;                       // chip not clocked to save CPU
+
     const Instrument& instFor (int v) const;
     const Sequence*   seqFor  (int v) const;
 
