@@ -7,6 +7,7 @@ Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequen
 
 - **Much less CPU while silent:** when no note sounds (all voices released, Orig. noise off), outSIDer stops clocking the SID emulation after a quarter of a second. On Maschine+ and with many instances in a DAW this saves almost all CPU of idle instances. The sound does not change.
 - Maschine+ panel picture without a fixed version number.
+- Linux build optimised for x86-64-v2 CPUs (SSE4.2, 2009 or newer, incl. the Maschine+ Atom): about 10 % less CPU with the 6581.
 
 ### New in 0.9.0
 
