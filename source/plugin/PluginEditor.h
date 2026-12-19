@@ -8,6 +8,7 @@
 #include "PluginProcessor.h"
 #include "PresetBrowser.h"
 #include "ProgramList.h"
+#include "SidBrowser.h"
 #include "VoiceSequencer.h"
 #include "Widgets.h"
 
@@ -48,6 +49,7 @@ public:
     PresetNameButton presetButton;
     PresetBrowser browser;
     ProgramList programs { proc };
+    SidBrowser sidBrowser { proc };
     std::vector<PresetEntry> presetEntries;
     juce::TextButton prevPreset, nextPreset;
     SaveIconButton savePreset;

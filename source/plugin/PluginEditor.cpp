@@ -175,6 +175,20 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
 
     addChildComponent (credits);
     addChildComponent (programs);
+    addChildComponent (sidBrowser);
+    // development aid: OUTSIDER_SID_DEMO=/path/song.sid opens the .sid browser at start
+    if (const auto demo = SystemStats::getEnvironmentVariable ("OUTSIDER_SID_DEMO", {}); demo.isNotEmpty())
+        Timer::callAfterDelay (400, [safe = Component::SafePointer<MainView> (this), demo]
+        {
+            if (safe != nullptr && safe->sidBrowser.open (File (demo), 0, false, 0).isEmpty())
+                safe->sidBrowser.grabKeyboardFocus();
+        });
+    sidBrowser.onImported = [this] (int voice, const String& info)
+    {
+        selectVoice (voice);
+        hint.setText (info, dontSendNotification);
+        programs.refresh();
+    };
     browser.toFront (false);
     saveOverlay.toFront (false);
 
@@ -459,6 +473,7 @@ void MainView::resized()
     saveOverlay.setBounds (getLocalBounds());
     browser.setBounds (getLocalBounds());
     programs.setBounds (getLocalBounds());
+    sidBrowser.setBounds (getLocalBounds());
 }
 
 // ===========================================================================
@@ -501,13 +516,13 @@ void OutsiderEditor::resized()
 }
 
 // ---------------------------------------------------------------------------
-// Instrument import (GoatTracker / SID-Wizard)
+// Instrument import (GoatTracker / SID-Wizard / .sid songs)
 // ---------------------------------------------------------------------------
 void MainView::importInstrument (int voice, bool storeInSlot)
 {
     static File lastFolder = File::getSpecialLocation (File::userHomeDirectory);
     importChooser = std::make_unique<FileChooser> ("Import instrument into voice " + String (voice + 1),
-                                                   lastFolder, "*.ins;*.swi");
+                                                   lastFolder, "*.ins;*.swi;*.sid");
     importChooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
         [safe = Component::SafePointer<MainView> (this), voice, storeInSlot] (const FileChooser& fc)
         {
@@ -515,6 +530,15 @@ void MainView::importInstrument (int voice, bool storeInSlot)
             const auto file = fc.getResult();
             if (file == File()) return;
             lastFolder = file.getParentDirectory();
+
+            if (file.hasFileExtension ("sid"))
+            {
+                // a whole song: open the browser to find the sound
+                const auto error = safe->sidBrowser.open (file, voice, storeInSlot, safe->programs.selectedSlot());
+                if (error.isNotEmpty())
+                    AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Import from .sid", error);
+                return;
+            }
 
             String info;
             const auto error = safe->proc.importInstrument (voice, file, info);

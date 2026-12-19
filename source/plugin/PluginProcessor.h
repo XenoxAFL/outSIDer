@@ -9,6 +9,7 @@
 #include "Patch.h"
 #include "Presets.h"
 #include "SidEngine.h"
+#include "SidPreview.h"
 
 namespace ids
 {
@@ -120,6 +121,11 @@ public:
     // ---- instrument import (GoatTracker .ins, SID-Wizard .swi) into one voice
     // returns an empty string on success, otherwise the reason; info describes what was imported
     juce::String importInstrument (int voice, const juce::File& file, juce::String& info);
+    // puts an imported instrument into a voice (also used by the .sid import browser)
+    void applyImported (int voice, const bk::ImportedInstrument& imp, const juce::String& fallbackName,
+                        juce::String& info, int tickMul = 0);
+
+    bk::SidPreview sidPreview;                              // song player of the .sid import browser
 
     // ---- user presets
     static juce::File userPresetFolder();

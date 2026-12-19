@@ -515,6 +515,33 @@ namespace
     }
 }
 
+void finishPrograms (ImportedInstrument& r, const std::vector<int>& pw, bool pwLoops,
+                     const std::vector<int>* cutoff, bool cutoffLoops, int framesPerStep)
+{
+    auto toSim = [] (const std::vector<int>& v, bool loops)
+    {
+        Sim sim;
+        sim.loops = loops;
+        int last = kNoValue;
+        for (int f = 0; f < kSimFrames; ++f)
+        {
+            if (f < (int) v.size() && v[(size_t) f] >= 0) last = v[(size_t) f];
+            sim.v[(size_t) f] = last;
+        }
+        return sim;
+    };
+    const Sim p = toSim (pw, pwLoops);
+    if (cutoff != nullptr)
+    {
+        const Sim c = toSim (*cutoff, cutoffLoops);
+        finishAll (r, p, &c, framesPerStep);
+    }
+    else
+        finishAll (r, p, nullptr, framesPerStep);
+}
+
+void applyControlByte (Step& s, int ctrl) { applyControl (s, ctrl); }
+
 ImportedInstrument importInstrument (const std::vector<uint8_t>& data, const std::string& ext)
 {
     if (data.size() >= 4 && data[0] == 'G' && data[1] == 'T' && data[2] == 'I')

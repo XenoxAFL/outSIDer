@@ -37,4 +37,13 @@ struct ImportedInstrument
 // ext: file extension in lower case without dot ("ins", "swi")
 ImportedInstrument importInstrument (const std::vector<uint8_t>& data, const std::string& ext);
 
+// Shared with the .sid import: turns per-frame pulse width / cutoff values (index = frame
+// since the note started, -1 = not set yet) into PW modulation or per-step tables, and
+// extends a short looping step sequence so one-shot programs fit (see Importer.cpp).
+void finishPrograms (ImportedInstrument& r, const std::vector<int>& pw, bool pwLoops,
+                     const std::vector<int>* cutoff, bool cutoffLoops, int framesPerStep);
+
+// SID control byte ($D404) -> step waveform / ring / sync / gate
+void applyControlByte (Step& s, int ctrl);
+
 } // namespace bk

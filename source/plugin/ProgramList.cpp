@@ -50,7 +50,7 @@ ProgramList::ProgramList (OutsiderProcessor& p) : proc (p)
     loadButton.setTooltip ("Load the sound of the selected slot to edit it");
     clearButton.setTooltip ("Empty the selected slot");
     importButton.setButtonText (U ("Import instrument\xe2\x80\xa6"));
-    importButton.setTooltip ("Load a GoatTracker (.ins) or SID-Wizard (.swi) instrument and store it in the selected slot");
+    importButton.setTooltip ("Load a GoatTracker (.ins) or SID-Wizard (.swi) instrument, or pick a sound from a .sid song, and store it in the selected slot");
     importButton.onClick = [this] { if (onImport) onImport(); };
 
     pcSwitch.setTooltip ("Off: MIDI Program Change is ignored, so you can try other presets while the song plays");

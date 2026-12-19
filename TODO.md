@@ -17,20 +17,16 @@ Done for 0.9.0 (not released yet): screws, panel depth, logo frame, C64 block st
 
 Maschine+: outSIDer 0.9.0 loads and plays (2026-12-19). Open: PANEL page and CPU load per instance.
 
+Done in 0.10.0: undo/redo, MIDI learn, import of sounds from .sid songs with player.
+
 ## Plan for 1.0 (free and open source: no code signing, no installer)
 
 - **Factory library: 64 presets** by Particular-Sound (Frank is working on them). Frank's `.outsider` files become the factory bank (embedded in the plug-in, categories as saved).
-- **Instrument import from .sid songs** with a small player (see below).
+- ~~Instrument import from .sid songs with a small player~~ (done in 0.10.0).
 - **Manual (PDF)** with the start picture as cover: all areas, hex values, tables, program change list, tracker import, Maschine+.
-- **Undo/redo** for knobs and sequencer edits (no new panel: keyboard shortcuts plus two small header buttons or the ··· menu).
-- **MIDI learn** for the knobs (right-click a knob: Learn / Forget, saved with the project).
+- ~~Undo/redo~~ and ~~MIDI learn~~ (done in 0.10.0).
 - Not planned: copying whole voices; 2SID mode (several instances layer well in a DAW, and 4x speed covers fast parts).
 
 ## Ideas (to evaluate first)
 
-- **SID instrument import** (own release later): analyse instruments from original C64 songs and rebuild them in outSIDer. Includes a simple player (play, jump, mute voices) as the way to find the sound; no separate stand-alone player.
-  1. Load a .sid file; a built-in 6502 emulation runs the song's player silently and logs every SID register write per tick (works for PAL/NTSC, VBI and CIA-timer multispeed up to 4x).
-  2. Detect instruments automatically: recurring note starts per voice with the same waveform sequence (as done by hand for Eliminator / Jeroen Tel and 8th Frame / Soeren Lund).
-  3. The user picks the sound from a list ("voice 3, 47x, first at 0:16") with a preview button for each.
-  4. Convert to a preset: sequencer steps (control byte + absolute/relative notes per tick), ADSR, pulse width, filter, hard restart, player speed.
-  Limits: songs faster than 4x are not supported (8x is used only by a few Soeren Lund tunes, so it is not planned); instruments longer than 32 steps or spread over several voices only approximate; digi/volume tricks not transferable.
+- SID import, later: songs that play from a main loop (RSID without interrupt), sounds spread over two voices.

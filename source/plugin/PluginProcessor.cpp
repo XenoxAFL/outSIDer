@@ -404,6 +404,7 @@ void OutsiderProcessor::prepareToPlay (double sampleRate, int)
 {
     engine.setPatch (currentPatch());
     engine.prepare (sampleRate);
+    sidPreview.prepare (sampleRate);
     keyboardState.reset();
 }
 
@@ -460,6 +461,8 @@ void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mi
     }
     if (pos < numSamples)
         engine.render (out + pos, numSamples - pos);
+
+    sidPreview.render (out, numSamples);      // song of the .sid import browser, if playing
 
     // oscilloscope: keep the last samples (written here, read by the editor)
     {
@@ -729,6 +732,14 @@ String OutsiderProcessor::importInstrument (int voice, const File& file, String&
     if (! imp.ok)
         return String (imp.error);
 
+    applyImported (voice, imp, file.getFileNameWithoutExtension(), info);
+    return {};
+}
+
+void OutsiderProcessor::applyImported (int voice, const bk::ImportedInstrument& imp, const String& fallbackName,
+                                       String& info, int tickMul)
+{
+    voice = jlimit (0, bk::kNumVoices - 1, voice);
     auto p = currentPatch();
     auto in = imp.inst;
     in.enabled = true;
@@ -746,17 +757,18 @@ String OutsiderProcessor::importInstrument (int voice, const File& file, String&
         p.global.filterSweep = 0;
         p.global.fEnvAmount  = 0;
     }
+    if (tickMul > 0) p.global.tickMul = jlimit (1, 4, tickMul);
     loadPatch (p);
     bk::writeSequence (sequences[(size_t) voice], imp.seq);
     ++sequenceGeneration;
 
-    const String name = String (imp.name).isNotEmpty() ? String (imp.name) : file.getFileNameWithoutExtension();
+    const String name = String (imp.name).isNotEmpty() ? String (imp.name) : fallbackName;
     lastImportedName = name;
     auto u = [] (const char* t) { return String::fromUTF8 (t); };
     info = u ("Imported \xe2\x80\x9c") + name + u ("\xe2\x80\x9d (") + String (imp.format) + ") into voice " + String (voice + 1);
     if (imp.usesFilter)        info << u (" \xc2\xb7 filter settings replaced");
-    if (p.global.tickMul != 1) info << u (" \xc2\xb7 tracker sounds are timed for player 1x");
-    return {};
+    if (tickMul > 1)                        info << u (" \xc2\xb7 player speed set to ") << p.global.tickMul << "x";
+    else if (tickMul == 0 && p.global.tickMul != 1) info << u (" \xc2\xb7 tracker sounds are timed for player 1x");
 }
 
 // ---------------------------------------------------------------------------

@@ -216,7 +216,7 @@ PresetBrowser::PresetBrowser()
     closeButton.setToggleState (true, dontSendNotification);
     addAndMakeVisible (folderButton);
     importButton.setButtonText (String::fromUTF8 ("Import instrument\xe2\x80\xa6"));
-    importButton.setTooltip ("Load a GoatTracker (.ins) or SID-Wizard (.swi) instrument into the selected voice");
+    importButton.setTooltip ("Load a GoatTracker (.ins) or SID-Wizard (.swi) instrument, or pick a sound from a .sid song, for the selected voice");
     importButton.onClick = [this] { if (onImport) onImport(); };
     addAndMakeVisible (importButton);
     addAndMakeVisible (closeButton);
