@@ -22,7 +22,9 @@ Maschine+: outSIDer 0.9.0 loads and plays (2026-12-19). Open: PANEL page and CPU
 - **Factory library: 64 presets** by Particular-Sound (Frank is working on them). Frank's `.outsider` files become the factory bank (embedded in the plug-in, categories as saved).
 - **Instrument import from .sid songs** with a small player (see below).
 - **Manual (PDF)** with the start picture as cover: all areas, hex values, tables, program change list, tracker import, Maschine+.
-- To decide: undo/redo, copy/paste a whole voice (knobs and tables), MIDI learn, 2SID mode (two chips, six voices, stereo).
+- **Undo/redo** for knobs and sequencer edits (no new panel: keyboard shortcuts plus two small header buttons or the ··· menu).
+- **MIDI learn** for the knobs (right-click a knob: Learn / Forget, saved with the project).
+- Not planned: copying whole voices; 2SID mode (several instances layer well in a DAW, and 4x speed covers fast parts).
 
 ## Ideas (to evaluate first)
 
