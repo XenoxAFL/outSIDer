@@ -777,7 +777,30 @@ void OutsiderProcessor::applyImported (int voice, const bk::ImportedInstrument& 
         p.global.fEnvAmount  = 0;
     }
     if (tickMul > 0) p.global.tickMul = jlimit (1, 4, tickMul);
+
+    // ring modulation / sync: the voice before this one runs silently at the measured distance
+    const int modVoice = (voice + bk::kNumVoices - 1) % bk::kNumVoices;
+    if (imp.needsModulator)
+    {
+        bk::Instrument m;
+        m.enabled = true;
+        m.attack = m.decay = m.sustain = m.release = 0;
+        m.transpose = jlimit (-36, 36, imp.modTranspose);
+        m.detune = jlimit (-50.0f, 50.0f, imp.modDetune);
+        m.vibDepth = 0.0f;
+        p.inst[(size_t) modVoice] = m;
+    }
     loadPatch (p);
+    if (imp.needsModulator)
+    {
+        // no waveform, gate on: the oscillator runs (that is all ring / sync need) without a sound
+        bk::SeqData ms;
+        bk::Step st;
+        st.wave = 0; st.gate = true; st.absNote = false; st.note = 0;
+        ms.steps.push_back (st);
+        ms.loop = -1;
+        bk::writeSequence (sequences[(size_t) modVoice], ms);
+    }
     bk::writeSequence (sequences[(size_t) voice], imp.seq);
     ++sequenceGeneration;
 
@@ -786,6 +809,9 @@ void OutsiderProcessor::applyImported (int voice, const bk::ImportedInstrument& 
     auto u = [] (const char* t) { return String::fromUTF8 (t); };
     info = u ("Imported \xe2\x80\x9c") + name + u ("\xe2\x80\x9d (") + String (imp.format) + ") into voice " + String (voice + 1);
     if (imp.usesFilter)        info << u (" \xc2\xb7 filter settings replaced");
+    if (imp.needsModulator)
+        info << u (" \xc2\xb7 voice ") << (modVoice + 1) << " runs silently for ring/sync ("
+             << (imp.modTranspose > 0 ? "+" : "") << imp.modTranspose << ")";
     if (tickMul > 1)                        info << u (" \xc2\xb7 player speed set to ") << p.global.tickMul << "x";
     else if (tickMul == 0 && p.global.tickMul != 1) info << u (" \xc2\xb7 tracker sounds are timed for player 1x");
 }

@@ -1,6 +1,7 @@
 // Program change list test: two slots, MIDI program changes, state round trip.
 #include "PluginProcessor.h"
 #include "Presets.h"
+#include "Importer.h"
 using namespace juce;
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
@@ -26,6 +27,61 @@ static long signature (OutsiderProcessor& p, int pc, double* rmsOut)
     p.flushProgramChange();
     *rmsOut = std::sqrt (tot / (n * 512));
     return zc;
+}
+
+static std::vector<float> renderNote (OutsiderProcessor& p)
+{
+    AudioBuffer<float> buf (2, 512); std::vector<float> out;
+    for (int b = 0; b < 20; ++b)
+    {
+        MidiBuffer mb; buf.clear();
+        if (b == 1) mb.addEvent (MidiMessage::noteOn (1, 48, (uint8) 100), 0);
+        if (b == 15) mb.addEvent (MidiMessage::noteOff (1, 48), 0);
+        p.processBlock (buf, mb);
+        if (b > 3 && b < 14) for (int i = 0; i < 512; ++i) out.push_back (buf.getSample (0, i));
+    }
+    for (int b = 0; b < 300; ++b) { MidiBuffer e; buf.clear(); p.processBlock (buf, e); }
+    return out;
+}
+
+// ring/sync import: the modulating voice must change the sound, and itself stay silent
+static bool syncTest (OutsiderProcessor& p)
+{
+    bk::ImportedInstrument imp;
+    imp.ok = true; imp.format = "SID"; imp.name = "sync test";
+    imp.inst.attack = 0; imp.inst.decay = 0; imp.inst.sustain = 15; imp.inst.release = 0;
+    bk::Step st; st.wave = 4; st.sync = true; st.gate = true; st.note = 12;
+    imp.seq.steps = { st }; imp.seq.loop = -1;
+    imp.needsModulator = true;
+    String info;
+    if (auto* v2 = p.getParameters()[0]) (void) v2;
+    for (auto* prm : p.getParameters())
+        if (auto* w = dynamic_cast<AudioProcessorParameterWithID*> (prm); w != nullptr && w->paramID == "v2_on")
+            w->setValueNotifyingHost (0.0f);                                  // only voice 1 + its master
+    auto run = [&] (int tr) { imp.modTranspose = tr; p.applyImported (0, imp, "x", info); return renderNote (p); };
+    const auto a = run (0), b = run (5);
+    double d = 0, e = 0;
+    for (size_t i = 0; i < a.size(); ++i) { d += (a[i] - b[i]) * (a[i] - b[i]); e += a[i] * a[i]; }
+    std::printf ("sync: %s | energy %.4f, difference master 0 vs +5: %.4f\n", info.toRawUTF8(), std::sqrt (e / a.size()), std::sqrt (d / a.size()));
+    // the master itself is silent: a plain pulse sounds the same with and without it
+    auto setP = [&] (const char* id, float v) { for (auto* prm : p.getParameters())
+        if (auto* w = dynamic_cast<AudioProcessorParameterWithID*> (prm); w != nullptr && w->paramID == id) w->setValueNotifyingHost (v); };
+    imp.seq.steps[0].sync = false;
+    const auto withMaster = run (0);
+    setP ("v3_on", 0.0f);
+    const auto without = renderNote (p);
+    double q = 0, dm = 0;
+    for (size_t i = 0; i < withMaster.size(); ++i) dm += withMaster[i] - without[i];
+    dm /= (double) withMaster.size();                                         // a constant offset is inaudible
+    for (size_t i = 0; i < withMaster.size(); ++i) { const double x = withMaster[i] - without[i] - dm; q += x * x; }
+    const auto again = renderNote (p);
+    double base = 0, bm = 0;
+    for (size_t i = 0; i < again.size(); ++i) bm += again[i] - without[i];
+    bm /= (double) again.size();
+    for (size_t i = 0; i < again.size(); ++i) { const double x = again[i] - without[i] - bm; base += x * x; }
+    std::printf ("sync: plain pulse with / without the silent master differs by %.5f (two runs without it: %.5f)\n",
+                 std::sqrt (q / withMaster.size()), std::sqrt (base / again.size()));
+    return std::sqrt (d / a.size()) > 0.02 && info.contains ("voice 3") && std::sqrt (q / withMaster.size()) < 0.02;
 }
 
 int main()
@@ -117,7 +173,12 @@ int main()
     auto near = [] (long x, long y) { return (x > 60) == (y > 60); };
     const bool ok = ! near (zs, zb) && near (z1, zs) && near (z2, zb) && near (z3, zb) && near (z4, zs) && near (z5, zb)
                     && learnOk && presetOk && q->ccFor ("cutoff") == 74 && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
-    std::puts (ok ? "PCTEST OK" : "PCTEST FAILED");
+    std::unique_ptr<OutsiderProcessor> fresh (dynamic_cast<OutsiderProcessor*> (createPluginFilter()));
+    fresh->setPlayConfigDetails (0, 2, 48000, 512);
+    fresh->prepareToPlay (48000, 512);
+    const bool syncOk = syncTest (*fresh);
+    fresh->releaseResources();
+    std::puts (ok && syncOk ? "PCTEST OK" : "PCTEST FAILED");
     p->releaseResources(); q->releaseResources();
-    return ok ? 0 : 1;
+    return ok && syncOk ? 0 : 1;
 }

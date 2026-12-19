@@ -32,6 +32,13 @@ struct ImportedInstrument
     int  cutoff     = 1024;  // 0..2047
     int  resonance  = 0;     // 0..15
     bool lp = true, bp = false, hp = false;
+
+    // ring modulation / sync need the voice before this one (voice 1 <- 3, 2 <- 1, 3 <- 2)
+    // running. From .sid songs the usual distance of that voice is measured, and the import
+    // sets it up silent at that distance.
+    bool  needsModulator = false;
+    int   modTranspose   = 0;      // semitones relative to the played note
+    float modDetune      = 0.0f;   // cents
 };
 
 // ext: file extension in lower case without dot ("ins", "swi")

@@ -3,6 +3,10 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.10.2
+
+- **Ring modulation and sync from .sid songs:** a sound that uses ring modulation or sync needs the voice before it running (voice 1 is modulated by voice 3, voice 2 by 1, voice 3 by 2). The .sid import now measures the usual distance of that voice to the played note in the song and sets it up silently (no waveform, oscillator running, transposed to that distance). The hint line says which voice was used. In the song the modulating voice may play its own melody; outSIDer keeps the most common distance.
+
 ### New in 0.10.1
 
 - **.sid songs to MIDI:** *Export MIDI…* in the .sid window saves the song's notes as a MIDI file: one track per SID voice (channels 1–3), the tempo guessed from the note grid (notes sit on the DAW grid, one bar lead-in), and a Program Change before each note whose sound changes. Sounds you imported into program change slots in that window use their slot number; the others use their number in the list (import sounds 01–N into slots 1–N). Arpeggios stay in the sounds, so only the base note is written. Tip: duplicate the outSIDer track for voices 2 and 3, the slot list is copied with it.

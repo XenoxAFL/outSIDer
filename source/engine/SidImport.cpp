@@ -208,6 +208,7 @@ namespace
         int res = 0, mode = 0;
         int gateFrames = 0;
         int length = 1;                         // calls until gate off / next note
+        std::vector<double> modOffsets;         // ring/sync frames: modulator pitch (semitones), relative to base later
     };
 
     std::string waveKey (const Occurrence& o)
@@ -351,6 +352,14 @@ std::vector<DetectedInstrument> detectInstruments (const SidLog& log, const SidT
             for (int k = k0; k < window; k += stride)
             {
                 const auto& r = F[(size_t) (f0 + k)].regs;
+                const int ctrl = r[(size_t) cr];
+                if ((ctrl & 0x01) && (ctrl & 0x06))
+                {
+                    const int m  = (v + 2) % 3;
+                    const int fc = r[(size_t) (v * 7)] | (r[(size_t) (v * 7 + 1)] << 8);
+                    const int fm = r[(size_t) (m * 7)] | (r[(size_t) (m * 7 + 1)] << 8);
+                    if (fc > 0 && fm > 0) o.modOffsets.push_back (freqToSemis (fm, log.clockHz));
+                }
                 o.pw.push_back (r[(size_t) (v * 7 + 2)] | ((r[(size_t) (v * 7 + 3)] & 0x0f) << 8));
                 o.cutoff.push_back ((r[21] & 7) | (r[22] << 3));
             }
@@ -529,6 +538,29 @@ std::vector<DetectedInstrument> detectInstruments (const SidLog& log, const SidT
         }
         r.seq.loop = findLoop (st);
         r.seq.steps = st;
+
+        // ring / sync: the most common distance of the modulating voice in the song
+        {
+            std::map<int, std::pair<int, double>> bins;      // semitone -> count, sum of cents
+            for (int i : g.idx)
+                for (double modPitch : occ[(size_t) i].modOffsets)
+                {
+                    const double off = modPitch - occ[(size_t) i].base;   // distance to the played note
+                    const int st = (int) std::lround (off);
+                    auto& b = bins[st];
+                    ++b.first;
+                    b.second += (off - st) * 100.0;
+                }
+            if (! bins.empty())
+            {
+                auto best = bins.begin();
+                for (auto it = bins.begin(); it != bins.end(); ++it)
+                    if (it->second.first > best->second.first) best = it;
+                r.needsModulator = true;
+                r.modTranspose = clampi (best->first, -36, 36);
+                r.modDetune = (float) std::max (-50.0, std::min (50.0, best->second.second / best->second.first));
+            }
+        }
 
         r.usesFilter = o.routed;
         in.filter = o.routed;
