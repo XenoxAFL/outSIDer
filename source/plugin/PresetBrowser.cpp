@@ -381,7 +381,8 @@ void PresetBrowser::paint (Graphics& g)
     g.setFont (fonts::get (11.0f, fonts::Weight::Medium, 0.03f));
     g.setColour (faint.brighter (0.3f));
     g.drawText (String (CharPointer_UTF8 ("Click to load  \xc2\xb7  double-click to load and close")),
-                Rectangle<int> ((int) c.getX() + 190, (int) c.getBottom() - 58, (int) c.getWidth() - 380, 34), Justification::centred, false);
+                Rectangle<int> (importButton.getRight() + 16, (int) c.getBottom() - 58,
+                                closeButton.getX() - 16 - importButton.getRight() - 16, 34), Justification::centred, true);
 }
 
 void PresetBrowser::mouseDown (const MouseEvent& e)

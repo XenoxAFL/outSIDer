@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>outSIDer – User Manual</title>
+<style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm;
+  @bottom-center { content: counter(page); font: 500 8.5pt Inter, sans-serif; color: #999; } }
+@page :first { margin: 0; @bottom-center { content: none; } }
+@page cover { margin: 0; }
+:root { --accent: #d9822b; --ink: #1d1d1f; --dim: #6b6b70; --rule: #e4e4e7; --soft: #f6f5f3; }
+* { box-sizing: border-box; }
+html { font: 400 10pt/1.55 Inter, "Noto Sans", sans-serif; color: var(--ink); }
+body { margin: 0; }
+h1, h2, h3, .cover-title { font-family: Montserrat, sans-serif; }
+h1 { font-size: 20pt; font-weight: 700; margin: 0 0 4mm; letter-spacing: -0.01em; break-before: page; }
+h1 .num { color: var(--accent); margin-right: 3mm; }
+h2 { font-size: 12.5pt; font-weight: 700; margin: 7mm 0 2mm; break-after: avoid; }
+h3 { font-size: 10.5pt; font-weight: 700; margin: 5mm 0 1.5mm; break-after: avoid; }
+p { margin: 0 0 2.6mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin-bottom: 1.2mm; }
+b, strong { font-weight: 650; }
+code, kbd { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 8.8pt; }
+code { background: var(--soft); padding: 0.2mm 1.2mm; border-radius: 1mm; }
+kbd { border: 0.25mm solid #c9c9cf; border-bottom-width: 0.6mm; border-radius: 1mm; padding: 0 1.3mm; background: #fff; white-space: nowrap; }
+pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.3pt; background: var(--soft); padding: 2.5mm 3mm; border-radius: 1.5mm; white-space: pre-wrap; margin: 0 0 3mm; }
+figure { margin: 3mm 0 4mm; break-inside: avoid; }
+figure img { width: 100%; display: block; border-radius: 1.5mm; }
+figcaption { font-size: 8.5pt; color: var(--dim); margin-top: 1.5mm; }
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 9.2pt; break-inside: auto; }
+th { text-align: left; font: 700 8pt Montserrat, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); border-bottom: 0.4mm solid var(--ink); padding: 1.4mm 2mm 1.4mm 0; }
+td { border-bottom: 0.25mm solid var(--rule); padding: 1.5mm 2mm 1.5mm 0; vertical-align: top; }
+tr { break-inside: avoid; }
+td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
+.legend td:first-child { width: 9mm; }
+.badge { display: inline-block; width: 5.4mm; height: 5.4mm; line-height: 5.4mm; border-radius: 50%; background: var(--accent); color: #111; text-align: center; font: 700 8pt Montserrat, sans-serif; }
+.note { border-left: 1mm solid var(--accent); background: #fdf6ef; padding: 2.5mm 3.5mm; margin: 3mm 0 4mm; border-radius: 0 1.5mm 1.5mm 0; break-inside: avoid; }
+.note p:last-child { margin-bottom: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.small { font-size: 8.8pt; color: var(--dim); }
+.lead { font-size: 11pt; color: #333; }
+
+/* cover */
+.cover { page: cover; height: 297mm; width: 210mm; background: #0d0d0d; color: #eee; position: relative; overflow: hidden; }
+.cover img { position: absolute; top: 62mm; left: 0; width: 210mm; }
+.cover .top { position: absolute; top: 24mm; left: 20mm; right: 20mm; font: 600 9pt Montserrat, sans-serif; letter-spacing: 0.3em; color: #8a8a8a; text-transform: uppercase; }
+.cover .bottom { position: absolute; bottom: 26mm; left: 20mm; right: 20mm; }
+.cover .cover-title { font-size: 26pt; font-weight: 700; color: #f2f2f2; margin: 0 0 2mm; }
+.cover .sub { font: 500 10.5pt Montserrat, sans-serif; color: #9a9a9a; line-height: 1.6; }
+.cover .sub b { color: var(--accent); font-weight: 600; }
+
+/* contents */
+.toc { list-style: none; padding: 0; margin: 4mm 0 0; columns: 1; }
+.toc li { display: flex; gap: 3mm; padding: 1.6mm 0; border-bottom: 0.25mm solid var(--rule); font-size: 10.5pt; }
+.toc li span:first-child { color: var(--accent); font: 700 10pt Montserrat, sans-serif; width: 7mm; }
+.toc li a { color: inherit; text-decoration: none; flex: 1; }
+.toc li i { font-style: normal; color: var(--dim); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ cover -->
+<section class="cover">
+  <div class="top">User Manual</div>
+  <img src="cover.png" alt="">
+  <div class="bottom">
+    <div class="cover-title">SID Synthesizer for your DAW</div>
+    <div class="sub">AU · VST3 · CLAP · Standalone &nbsp;·&nbsp; macOS · Windows · Linux · Maschine+<br>
+    Idea and concept by <b>Frank “Xenox” Neumann / Particular-Sound</b> &nbsp;·&nbsp; Version 0.10.2</div>
+  </div>
+</section>
+
+<!-- ============================================================ intro -->
+<h1 style="break-before: page">Welcome</h1>
+<p class="lead">outSIDer brings the sound chip of the Commodore 64 into your DAW. Its heart is the SID emulation <b>reSIDfp</b>, the same engine that powers VICE and sidplayfp, so every waveform, every filter sweep and every envelope quirk of the 6581 and 8580 is there, cycle for cycle.</p>
+<p>On top of the chip sits a <b>tracker-style waveform sequencer</b> for all three voices. Arpeggios, drums made of noise and pulse, hard restart, pulse and filter tables: the tricks C64 musicians used in GoatTracker and SID-Wizard are a few clicks away. You can even load the instruments of your old tracker files and pick sounds straight out of <code>.sid</code> songs.</p>
+<p>outSIDer is free and open source (GNU GPL v3). If you like it, you can support the work at <b>buymeacoffee.com/xenox_particularsound</b>.</p>
+
+<h2>Contents</h2>
+<ul class="toc">
+  <li><span>1</span><a href="#install">Installation</a><i>3</i></li>
+  <li><span>2</span><a href="#overview">The window at a glance</a><i>5</i></li>
+  <li><span>3</span><a href="#top">Header and top bar</a><i>6</i></li>
+  <li><span>4</span><a href="#voice">The voice panel</a><i>7</i></li>
+  <li><span>5</span><a href="#filter">Filter and global settings</a><i>8</i></li>
+  <li><span>6</span><a href="#seq">The waveform sequencer</a><i>9</i></li>
+  <li><span>7</span><a href="#presets">Presets</a><i>11</i></li>
+  <li><span>8</span><a href="#pc">Program change list</a><i>12</i></li>
+  <li><span>9</span><a href="#import">Importing instruments and .sid songs</a><i>13</i></li>
+  <li><span>10</span><a href="#midi">MIDI, MIDI learn and undo</a><i>15</i></li>
+  <li><span>11</span><a href="#tips">Tips, shortcuts and reference</a><i>16</i></li>
+  <li><span>12</span><a href="#credits">Credits and license</a><i>17</i></li>
+</ul>
+
+<!-- ============================================================ 1 install -->
+<h1 id="install"><span class="num">1</span>Installation</h1>
+<p>Download the package for your system from the Releases page on GitHub: <b>github.com/XenoxAFL/outSIDer/releases</b>. Each package contains an installation guide as a text file.</p>
+
+<h2>macOS (12 or newer, Apple Silicon and Intel)</h2>
+<table>
+<tr><th>Format</th><th>Copy to</th></tr>
+<tr><td>AU (Logic, GarageBand)</td><td><code>~/Library/Audio/Plug-Ins/Components/outSIDer.component</code></td></tr>
+<tr><td>VST3 (Ableton, Cubase …)</td><td><code>~/Library/Audio/Plug-Ins/VST3/outSIDer.vst3</code></td></tr>
+<tr><td>CLAP (Bitwig, Reaper)</td><td><code>~/Library/Audio/Plug-Ins/CLAP/outSIDer.clap</code></td></tr>
+<tr><td>Standalone</td><td><code>/Applications/outSIDer.app</code></td></tr>
+</table>
+<p>In the Finder, press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> and type <code>~/Library/Audio/Plug-Ins</code> to get there. outSIDer is free software and not signed by Apple, so macOS blocks it until you remove the quarantine flag. Open Terminal and run:</p>
+<pre>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/outSIDer.component ~/Library/Audio/Plug-Ins/VST3/outSIDer.vst3 ~/Library/Audio/Plug-Ins/CLAP/outSIDer.clap</pre>
+<p>Restart your DAW. outSIDer appears under the manufacturer <b>Particular-Sound</b>.</p>
+
+<h2>Windows (64 bit)</h2>
+<table>
+<tr><th>Format</th><th>Copy to</th></tr>
+<tr><td>VST3</td><td><code>C:\Program Files\Common Files\VST3\outSIDer.vst3</code></td></tr>
+<tr><td>CLAP</td><td><code>C:\Program Files\Common Files\CLAP\outSIDer.clap</code> (create the folder if needed)</td></tr>
+<tr><td>Standalone</td><td>start <code>outSIDer.exe</code> directly</td></tr>
+</table>
+<p>In the standalone version, choose your audio and MIDI devices under <b>Options</b> in the top left corner. For low latency pick the device type <b>ASIO</b> and your interface's ASIO driver (or ASIO4ALL / FlexASIO). If Windows shows “Windows protected your PC”, click <i>More info</i> → <i>Run anyway</i>.</p>
+
+<h2>Linux (x86_64)</h2>
+<p>Unpack with <code>tar -xzf outSIDer-*-Linux.tar.gz</code>. Copy <code>outSIDer.vst3</code> to <code>~/.vst3/</code> and <code>outSIDer.clap</code> to <code>~/.clap/</code> (or to <code>/usr/lib/vst3</code> and <code>/usr/lib/clap</code> for all users). The plug-ins only need glibc 2.35 or newer; everything else is built in. The standalone app uses ALSA or JACK.</p>
+
+<h2>Native Instruments Maschine+</h2>
+<p>outSIDer runs on the Maschine+ (firmware 2.4, Maschine Plus Lab) as a VST3 plug-in, using the Linux package.</p>
+<ol>
+<li>On the Maschine+: <b>SETTINGS → SYSTEM → ADVANCED</b>, unlock and switch on <b>Custom VSTs</b>.</li>
+<li>Copy the folder <code>outSIDer.vst3</code> <b>directly</b> into <code>Native Instruments/VST</code> on the SD card, so that the path reads <code>Native Instruments/VST/outSIDer.vst3/Contents/x86_64-linux/outSIDer.so</code>. Do not put it inside another folder.</li>
+<li>On a Mac, copying creates hidden <code>._</code> files that break the scan. Copy with<br><code>COPYFILE_DISABLE=1 cp -R outSIDer.vst3 "/Volumes/&lt;SD card&gt;/Native Instruments/VST/"</code><br>or clean the card before ejecting with <code>dot_clean "/Volumes/&lt;SD card&gt;"</code>.</li>
+<li>Press <b>RESCAN</b>, then switch the Maschine+ off and on: it reads the plug-in list at start.</li>
+<li>outSIDer appears in a sound's plug-in menu under <b>VST3 → Particular-Sound</b>.</li>
+</ol>
+<p>The first parameter page holds the eight most important controls: Cutoff, Resonance, Attack, Decay, Sustain, Release and Pulse Width of voice 1, and Volume. One playing instance uses about 30 % of the Maschine+ CPU.</p>
+<div class="note"><p>If an older copy was installed in another folder, delete its entry <code>Particular-Sound_outSIDer_….json</code> in <code>Native Instruments/VST/.descriptors</code> and rescan.</p></div>
+
+<!-- ============================================================ 2 overview -->
+<h1 id="overview"><span class="num">2</span>The window at a glance</h1>
+<figure><img src="shots/main_marked.jpg" alt="" style="width: 80%; margin: 0 auto"><figcaption>The factory preset “Snare”: a six-step drum program in voice 1.</figcaption></figure>
+<table class="legend">
+<tr><td><span class="badge">1</span></td><td><b>Header</b> – presets, program change list, oscilloscope (chapter 3)</td></tr>
+<tr><td><span class="badge">2</span></td><td><b>Top bar</b> – play mode, chip, player speed, hard restart, legato (chapter 3)</td></tr>
+<tr><td><span class="badge">3</span></td><td><b>Voice panel</b> – envelope, pitch, pulse width and vibrato of the selected voice (chapter 4)</td></tr>
+<tr><td><span class="badge">4</span></td><td><b>Filter</b> – the SID filter and its envelope (chapter 5)</td></tr>
+<tr><td><span class="badge">5</span></td><td><b>Global</b> – volume, output, noise behaviour, arpeggio speed, pitch bend (chapter 5)</td></tr>
+<tr><td><span class="badge">6</span></td><td><b>Sequencer</b> – one step list per voice (chapter 6)</td></tr>
+</table>
+
+<h2>Working with the controls</h2>
+<ul>
+<li><b>Drag</b> a knob up or down. Hold <kbd>Shift</kbd> for fine adjustment.</li>
+<li><b>Double-click</b> a knob to reset it to its default.</li>
+<li><b>Type a value</b> into the field under a knob, in its unit: “120” on Attack picks the nearest SID step (100 ms); “1.5 s”, “25 %”, “+12 ct” and “8 Ticks” work as well.</li>
+<li><b>Hover</b> over any control for a short explanation.</li>
+<li><b>Right-click</b> a knob for MIDI learn (chapter 10).</li>
+<li>Resize the window from its bottom-right corner. The size is saved with your project.</li>
+</ul>
+
+<!-- ============================================================ 3 header / top bar -->
+<h1 id="top"><span class="num">3</span>Header and top bar</h1>
+<figure><img src="shots/header_marked.jpg" alt=""></figure>
+<table class="legend">
+<tr><td><span class="badge">1</span></td><td><b>‹ ›</b> step to the previous or next preset.</td></tr>
+<tr><td><span class="badge">2</span></td><td><b>Preset name</b> – click to open the preset browser (chapter 7). The small label shows the category.</td></tr>
+<tr><td><span class="badge">3</span></td><td><b>Save</b> – store the current sound as your own preset.</td></tr>
+<tr><td><span class="badge">4</span></td><td><b>Program change list</b> – 32 sound slots for MIDI program changes (chapter 8).</td></tr>
+<tr><td><span class="badge">5</span></td><td><b>Oscilloscope</b> – shows the output waveform.</td></tr>
+<tr><td><span class="badge">6</span></td><td><b>Logo</b> – click for the credits.</td></tr>
+</table>
+
+<h2>Top bar</h2>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td>Play Mode</td><td><b>Poly</b>: up to three notes, one per voice. <b>Mono</b>: every switched-on voice plays the same note – for layers, and for ring modulation and sync between voices. <b>Arp</b>: held chords are played as an arpeggio (speed: <i>Arp Speed</i> in the Global panel).</td></tr>
+<tr><td>Chip</td><td><b>6581</b>: the gritty, distorted filter of the original “breadbin” C64. <b>8580</b>: the cleaner chip of the C64C. Timing is always PAL.</td></tr>
+<tr><td>Player</td><td>How often the player (envelope, sequencer, modulation) runs: <b>1x</b> = once per PAL frame (50 Hz), <b>2x–4x</b> = multispeed. <b>Host</b> follows the DAW tempo: at 125 BPM one tick is exactly one PAL frame and a 16th note is 6 ticks.</td></tr>
+<tr><td>Hard Restart</td><td>Resets the SID envelope before every note so attacks are reliable. <b>Short</b> (test bit, no delay), <b>Long</b> (classic, one frame), <b>2 Frames</b> (like SID-Wizard's type 2, best for drums), or <b>Off</b>.</td></tr>
+<tr><td>Legato</td><td>Mono mode: overlapping notes change the pitch without restarting the envelope.</td></tr>
+</table>
+
+<!-- ============================================================ 4 voice -->
+<h1 id="voice"><span class="num">4</span>The voice panel</h1>
+<p>The SID has three voices. The panel shows the sound of one of them: choose it with <b>1 / 2 / 3</b> or simply click into its sequence.</p>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td>All like voice 1</td><td>Voices 2 and 3 use the sound and sequence of voice 1 – ideal for chords in Poly mode.</td></tr>
+<tr><td>Through filter</td><td>Routes this voice through the SID filter.</td></tr>
+</table>
+
+<h2>Envelope</h2>
+<p>Attack, Decay, Sustain and Release are the SID's own 16-step envelope. Sustain is a level (0–15), the others are times:</p>
+<table>
+<tr><th>Step</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr>
+<tr><td>Attack</td><td>2 ms</td><td>8 ms</td><td>16 ms</td><td>24 ms</td><td>38 ms</td><td>56 ms</td><td>68 ms</td><td>80 ms</td></tr>
+<tr><td>Decay / Release</td><td>6 ms</td><td>24 ms</td><td>48 ms</td><td>72 ms</td><td>114 ms</td><td>168 ms</td><td>204 ms</td><td>240 ms</td></tr>
+<tr><th>Step</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th></tr>
+<tr><td>Attack</td><td>100 ms</td><td>250 ms</td><td>500 ms</td><td>800 ms</td><td>1 s</td><td>3 s</td><td>5 s</td><td>8 s</td></tr>
+<tr><td>Decay / Release</td><td>300 ms</td><td>750 ms</td><td>1.5 s</td><td>2.4 s</td><td>3 s</td><td>9 s</td><td>15 s</td><td>24 s</td></tr>
+</table>
+
+<h2>Pitch</h2>
+<table>
+<tr><td>Transp.</td><td>Transposes the voice by ±36 semitones.</td></tr>
+<tr><td>Detune</td><td>Fine tuning, ±100 cents – detune two voices in Mono mode for a fat unison.</td></tr>
+<tr><td>Glide</td><td>Portamento from the previous note, in ticks (Off = no glide).</td></tr>
+</table>
+
+<h2>Pulse width</h2>
+<p>Only for the pulse waveform. <b>Width</b> sets the starting pulse width (50 % = square wave). The modulation mode makes the pulse move, the classic PWM sound of the C64:</p>
+<table>
+<tr><td>Static</td><td>No modulation.</td></tr>
+<tr><td>Ping-Pong</td><td>Back and forth between <b>Min</b> and <b>Max</b> at <b>Speed</b>.</td></tr>
+<tr><td>Rising</td><td>Rises from Min to Max and starts again (sawtooth).</td></tr>
+</table>
+
+<h2>Vibrato</h2>
+<p><b>Depth</b> in cents, <b>Speed</b> in ticks per cycle and <b>Delay</b>: the number of ticks before the vibrato starts, so that long notes begin straight and then start to sing.</p>
+
+<!-- ============================================================ 5 filter / global -->
+<h1 id="filter"><span class="num">5</span>Filter and global settings</h1>
+<p>The SID has <b>one</b> filter for all three voices. Each voice decides with <i>Through filter</i> whether it passes through it.</p>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td>LP / BP / HP</td><td>Lowpass, bandpass, highpass – they can be combined (LP + HP = notch).</td></tr>
+<tr><td>Cutoff</td><td>Filter frequency, 0–2047 (the SID's 11-bit register).</td></tr>
+<tr><td>Resonance</td><td>0–15.</td></tr>
+<tr><td>Sweep</td><td>Cutoff change per tick from the start of the note – for quick filter sweeps.</td></tr>
+<tr><td>Character</td><td>The filter curve. Every real 6581 sounds different: 0 = dark, 1 = bright.</td></tr>
+<tr><td>Filter envelope</td><td>Attack, Decay, Sustain, Release and <b>Amount</b>: how far the envelope moves the cutoff. Positive values open, negative values close the filter.</td></tr>
+</table>
+
+<h2>Global</h2>
+<table>
+<tr><td>Volume</td><td>The SID master volume register ($D418), 0–15.</td></tr>
+<tr><td>Output</td><td>Plug-in output level, −24 to +12 dB.</td></tr>
+<tr><td>Orig. noise</td><td>Off (default): a calm sound for the DAW. Notes that have died away stop completely, the emulated analog hiss is turned down to digital silence and the chip settles quietly. On: the authentic chip, which keeps leaking a faint tone and thumps on chip changes. Saved with the project, not with presets.</td></tr>
+<tr><td>Arp Speed</td><td>Ticks per note in Arp mode.</td></tr>
+<tr><td>Bend</td><td>Pitch bend range, 1–24 semitones.</td></tr>
+</table>
+
+<!-- ============================================================ 6 sequencer -->
+<h1 id="seq"><span class="num">6</span>The waveform sequencer</h1>
+<p>Each voice has its own step list. When you play a note, the steps run one per tick (at Player 1x: 50 steps per second), just like the wave table of a C64 tracker. This is how arpeggios, drum sounds and evolving timbres are made.</p>
+<figure><img src="shots/hex_c.jpg" alt="" style="width: 70%"><figcaption>Voice 1 of “Snare” in hex view: noise and pulse alternate, each step with its own fixed note (A column).</figcaption></figure>
+
+<h2>Columns</h2>
+<table>
+<tr><th>Column</th><th>How to use it</th></tr>
+<tr><td>#</td><td>Click: the sequence ends here.</td></tr>
+<tr><td>L</td><td>Click: set or remove the loop start.</td></tr>
+<tr><td>WAVE</td><td>Click to choose a waveform: triangle (TRI), sawtooth (SAW), pulse (PUL), noise (NOI) or a combined waveform. Drag vertically or use the mouse wheel to step through them.</td></tr>
+<tr><td>NOTE</td><td>Semitones relative to the key you play. Drag vertically or use the mouse wheel; double-click resets.</td></tr>
+<tr><td>G</td><td>Gate. Switching it off releases the note within the sequence.</td></tr>
+<tr><td>R / S</td><td>Ring modulation / hard sync by the source voice: voice 1 ← 3, voice 2 ← 1, voice 3 ← 2. The source voice must be running – in Mono mode, switch it on.</td></tr>
+<tr><td>A</td><td>Absolute note: a fixed pitch whatever key you play – for drums.</td></tr>
+</table>
+<p>Dragging over several rows in the G, R, S and A columns paints them.</p>
+
+<h2>Above the step list</h2>
+<table>
+<tr><td>WAVE | PULSE | FILTER</td><td>Switches the list between waveforms, pulse width per step and filter cutoff per step.</td></tr>
+<tr><td>Switch</td><td>The orange switch next to the tabs turns the voice on or off.</td></tr>
+<tr><td>Length</td><td>Number of steps (drag or mouse wheel).</td></tr>
+<tr><td>Loop</td><td>On: the sequence repeats from the loop start (L). Off: it stops on the last step and holds it.</td></tr>
+<tr><td>Speed</td><td>Ticks per step: 1 = one step per tick, 2 = half as fast …</td></tr>
+<tr><td>···</td><td>Templates (arpeggios, sounds, drums), copy, paste, clear, <i>Import instrument…</i>, undo and redo.</td></tr>
+</table>
+
+<h2>Pulse and filter tables</h2>
+<p>In the PULSE and FILTER tabs each step can set a value, like the tables in SID-Wizard and GoatTracker. Click or drag to draw values (dragging across rows draws a curve), use the mouse wheel for fine steps, double-click to type a value, right-click to clear it (“--” = no change).</p>
+<ul>
+<li>A <b>pulse</b> value sets the pulse width when the step starts; pulse modulation continues from there.</li>
+<li>A <b>filter</b> value replaces the Cutoff knob until the next note. The SID has one filter, so it affects every filtered voice.</li>
+</ul>
+
+<h2>Hex view</h2>
+<p>The <b>Hex view</b> switch below the sequencer shows the WAVE column as the SID control byte ($D404), the way trackers do. The first digit is the waveform (1 = triangle, 2 = saw, 4 = pulse, 8 = noise, 3/5/6/7 = combined, 0 = off), the second adds ring (4), sync (2) and gate (1). So <code>41</code> is pulse with gate, <code>81</code> noise with gate and <code>15</code> triangle with ring modulation. Click a value to type a new one. Pulse and filter tables show SID register values ($800 = 50 %).</p>
+
+<!-- ============================================================ 7 presets -->
+<h1 id="presets"><span class="num">7</span>Presets</h1>
+<figure><img src="shots/browser.jpg" alt=""></figure>
+<p>Click the preset name to open the browser. Categories are on the left, <b>All / Factory / User</b> and the search field on top.</p>
+<ul>
+<li>A <b>click</b> loads a preset, a <b>double-click</b> loads it and closes the browser.</li>
+<li>To save your own sound, click the <b>disk icon</b> in the header, enter a name, pick a category and press <i>Save</i>. Your presets show a <b>USER</b> tag; hover one to delete it. The ‹ › buttons step through them too.</li>
+<li><b>Show folder</b> opens the folder with your preset files, so you can back them up or share them:
+  <ul>
+  <li>macOS: <code>~/Library/Audio/Presets/Particular-Sound/outSIDer/</code></li>
+  <li>Windows: <code>%APPDATA%\Particular-Sound\outSIDer\Presets</code></li>
+  </ul></li>
+<li>If program change slots are in use when you save, the preset also stores the whole slot list. Loading it brings the list back; presets without a list leave the current one alone.</li>
+</ul>
+
+<!-- ============================================================ 8 program change -->
+<h1 id="pc"><span class="num">8</span>Program change list</h1>
+<figure><img src="shots/programs.jpg" alt=""></figure>
+<p>The list button in the header opens 32 sound slots that belong to your project. <b>MIDI Program Change 1–32</b> then switches all voices to the sound in that slot on the next note – like an instrument change in a tracker. Bass and snare can alternate in one track, and a whole C64 song can be played by three outSIDer instances.</p>
+<ul>
+<li>Select a slot and press <b>Store current sound</b> (or double-click an empty slot) to put the sound you are editing there.</li>
+<li><b>Load</b> brings a slot's sound into the editor, <b>Clear</b> empties it.</li>
+<li><b>Import instrument…</b> loads a tracker instrument or a sound from a <code>.sid</code> song straight into the selected slot (chapter 9).</li>
+<li><b>MIDI Program Change On/Off</b> lets you ignore program changes while you try other presets during playback.</li>
+</ul>
+<p>Chip, Orig. noise and Output stay as they are when a slot is switched; empty slots and program numbers above 32 are ignored. The list is saved with the DAW project and, when it is in use, with your presets.</p>
+<div class="note"><p><b>Tip:</b> For one part per SID voice, set up one track with its slot list, then duplicate the track: the list is copied with it.</p></div>
+
+<!-- ============================================================ 9 import -->
+<h1 id="import"><span class="num">9</span>Importing instruments and .sid songs</h1>
+<p>Open <b>··· → Import instrument…</b> in a sequencer, the button in the preset browser or the one in the program change list. The file type decides what happens.</p>
+
+<h2>Tracker instruments (.ins, .swi)</h2>
+<p>GoatTracker 2 (<code>.ins</code>) and SID-Wizard (<code>.swi</code>) instruments are loaded into the voice: ADSR, waveform and arpeggio table as steps (one step per frame), pulse and filter programs as pulse modulation or per-step tables, vibrato and transpose. Filtered instruments also set the shared filter type, resonance and cutoff. Tracker instruments are timed for Player 1x. Chord tables, pattern commands and detune columns are not part of an instrument file and are left out.</p>
+
+<h2>Sounds from .sid songs</h2>
+<figure><img src="shots/sid.jpg" alt=""><figcaption>“A Sign of Life” by Frank Neumann (Xenox): seven sounds found.</figcaption></figure>
+<p>Choose a <code>.sid</code> file and outSIDer runs the song's own player routine in the background. It finds every sound the song uses – waveform and arpeggio program, envelope, pulse width, filter, vibrato and player speed – and lists them with the SID voice, how often they are used and when they are first heard.</p>
+<ul>
+<li><b>Click</b> a sound to hear it in the song: playback starts just before its first use. <b>Play</b> / <kbd>Space</kbd> starts and stops, the progress bar jumps.</li>
+<li><b>Voices 1 2 3</b> mute and unmute the song's voices (also with the keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>).</li>
+<li><b>‹ Song ›</b> switches between the songs of a file.</li>
+<li><b>Double-click</b> or <b>Import</b> puts the sound into the voice chosen under <i>Into voice</i>. Opened from the program change list, it goes straight into the selected slot.</li>
+<li><b>Several sounds at once:</b> <kbd>Cmd</kbd>-click (Windows/Linux: <kbd>Ctrl</kbd>-click) or <kbd>Shift</kbd>-click marks several sounds. <b>Import N to slots</b> puts them into the next free slots from the selected slot on; used slots are skipped, never overwritten.</li>
+</ul>
+<p>Steps whose pitch never changes in the song (drums, noise hits) become absolute notes; the others follow the keyboard. Sounds that use <b>ring modulation or sync</b> need the voice before them running: the import measures the usual distance of that voice in the song and sets it up silently. The hint line says which voice was used.</p>
+
+<h2>.sid songs as MIDI</h2>
+<p><b>Export MIDI…</b> saves the song's notes as a MIDI file: one track per SID voice (channels 1–3), the tempo taken from the note grid (one bar of lead-in) and a Program Change before every note whose sound changes. Sounds you imported into slots in that window use their slot number; the others use their number in the list – import sounds 01–N into slots 1–N and they match. Arpeggios are part of the sounds, so only the base note is written.</p>
+<div class="note"><p><b>Recipe: play a C64 song in your DAW.</b> Open the <code>.sid</code> from the program change list with slot 1 selected, mark all sounds, <i>Import to slots</i>, then <i>Export MIDI…</i>. Import the MIDI file into your DAW, put outSIDer on the first track and duplicate it for the other two.</p></div>
+<p class="small">Limits: songs that play their music from a main loop instead of an interrupt (some RSID files) and digi or volume tricks cannot be imported. Songs faster than 4x are imported at 4x. If the modulating voice of a ring or sync sound plays its own melody in the song, outSIDer keeps the most common distance.</p>
+
+<!-- ============================================================ 10 MIDI -->
+<h1 id="midi"><span class="num">10</span>MIDI, MIDI learn and undo</h1>
+<h2>MIDI input</h2>
+<table>
+<tr><td>Notes</td><td>Played according to the play mode (Poly, Mono, Arp). Velocity does not change the sound – the SID has none.</td></tr>
+<tr><td>Pitch bend</td><td>Range set with <i>Bend</i> in the Global panel.</td></tr>
+<tr><td>Program change</td><td>1–32 switch to the slots of the program change list.</td></tr>
+<tr><td>Controllers</td><td>CC 0–119 can be assigned to any knob with MIDI learn.</td></tr>
+</table>
+
+<h2>MIDI learn</h2>
+<div class="two">
+<div>
+<ol>
+<li>Right-click a knob and choose <b>MIDI Learn…</b>.</li>
+<li>Move a knob or fader on your controller. The hint line shows the assignment, e.g. “Cutoff → MIDI CC 74”.</li>
+<li>To remove it, right-click the knob again and choose <b>Forget MIDI CC</b>.</li>
+</ol>
+<p><kbd>Esc</kbd> cancels learning. The assignments are saved with your project. In the DAW, all parameters can also be automated directly.</p>
+</div>
+<figure style="margin-top:0"><img src="shots/learn_c.jpg" alt=""></figure>
+</div>
+
+<h2>Undo and redo</h2>
+<p>Knob, switch and sequencer changes can be undone: <kbd>Cmd</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd>. Undo and redo are also in the ··· menu of each sequencer. Loading a preset starts a fresh history.</p>
+
+<!-- ============================================================ 11 tips -->
+<h1 id="tips"><span class="num">11</span>Tips, shortcuts and reference</h1>
+<h2>Keyboard shortcuts</h2>
+<table>
+<tr><th>Keys</th><th>Action</th></tr>
+<tr><td><kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+<tr><td><kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
+<tr><td><kbd>Shift</kbd> + drag</td><td>Fine adjustment of a knob</td></tr>
+<tr><td>Double-click</td><td>Reset a knob or a note</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Cancel MIDI learn, close a window</td></tr>
+<tr><td colspan="2" style="font-weight:700; padding-top:3mm">In the .sid window</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Play / stop the song</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next sound (and hear it)</td></tr>
+<tr><td><kbd>Return</kbd></td><td>Import the selected sound(s)</td></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Mute / unmute song voices</td></tr>
+</table>
+
+<h2>Tips</h2>
+<ul>
+<li><b>Three voices, one chip:</b> outSIDer emulates one SID per instance. Use several instances for more parts – a modern computer runs many of them.</li>
+<li><b>Fat unison:</b> Mono mode, voices 1–3 on, slightly different Detune and pulse widths.</li>
+<li><b>Drums:</b> start from the drum templates in the ··· menu. Noise for the hit, pulse or triangle with falling absolute notes for the body, Hard Restart “2 Frames”.</li>
+<li><b>Sync and ring:</b> Mono mode, the source voice on and silent (Sustain 0), transposed to the interval you like – or let the .sid import do it.</li>
+<li><b>Tempo-synced sequences:</b> Player “Host” makes the step speed follow your DAW tempo.</li>
+<li><b>CPU:</b> the 6581 filter is the most expensive part of the emulation; the 8580 is about a quarter cheaper. A silent instance uses almost no CPU.</li>
+</ul>
+
+<!-- ============================================================ 12 credits -->
+<h1 id="credits"><span class="num">12</span>Credits and license</h1>
+<p><b>outSIDer</b> – idea and concept by Frank “Xenox” Neumann / Particular-Sound (<b>www.particular-sound.de</b>), built with Claude.</p>
+<table>
+<tr><td>reSIDfp</td><td>Dag Lem, Antti S. Lankila, Ken Händel, Leandro Nini (GPL v2+)</td></tr>
+<tr><td>JUCE 8</td><td>Raw Material Software (AGPLv3)</td></tr>
+<tr><td>clap-juce-extensions</td><td>Paul Walker and the free-audio team (MIT)</td></tr>
+<tr><td>ASIO SDK</td><td>Steinberg Media Technologies (GPLv3, Windows build)</td></tr>
+<tr><td>Montserrat</td><td>Julieta Ulanovsky and contributors (SIL Open Font License 1.1)</td></tr>
+</table>
+<p>outSIDer is free software: you can redistribute it and modify it under the terms of the GNU General Public License, version 3 or later. The source code is on GitHub: <b>github.com/XenoxAFL/outSIDer</b>. The Particular-Sound logo is excluded from this license and remains the property of Particular-Sound.</p>
+<p>Commodore 64, VST, AU, CLAP, Maschine and other names are trademarks of their respective owners. outSIDer is not affiliated with them.</p>
+<p style="margin-top: 10mm; text-align: center"><img src="logo.png" alt="Particular-Sound" style="width: 55mm"></p>
+
+</body>
+</html>
