@@ -6,6 +6,7 @@ Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequen
 ### New in 0.10.1
 
 - **.sid songs to MIDI:** *Export MIDI…* in the .sid window saves the song's notes as a MIDI file: one track per SID voice (channels 1–3), the tempo guessed from the note grid (notes sit on the DAW grid, one bar lead-in), and a Program Change before each note whose sound changes. Sounds you imported into program change slots in that window use their slot number; the others use their number in the list (import sounds 01–N into slots 1–N). Arpeggios stay in the sounds, so only the base note is written. Tip: duplicate the outSIDer track for voices 2 and 3, the slot list is copied with it.
+- **Presets keep the instrument bank:** a preset saved while program change slots are in use now stores the whole slot list (and the Program Change switch) too. Loading it brings the bank back. Presets without a bank (older ones, or saved with an empty list) leave the current bank alone.
 
 ### New in 0.10.0
 

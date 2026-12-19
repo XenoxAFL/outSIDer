@@ -93,11 +93,30 @@ int main()
     const long z4 = signature (*q, 1, &r); std::printf ("restored, PC 2: zc %ld, slots '%s' '%s' '%s'\n", z4,
         q->slotName (0).toRawUTF8(), q->slotName (1).toRawUTF8(), q->slotName (2).toRawUTF8());
 
-    // a user preset must not carry the list
+    // a user preset saved with a bank brings it back; one without a bank keeps the current one
+    bool presetOk = false;
+    {
+        const String name = "zz pc_test bank";
+        q->saveUserPreset (name, "Test");
+        q->clearSlot (0); q->clearSlot (1);
+        const bool emptied = ! q->isSlotUsed (0) && ! q->isSlotUsed (1);
+        q->loadUserPreset (OutsiderProcessor::userPresetFile (name));
+        presetOk = emptied && q->slotName (0) == "Bass" && q->slotName (1) == "Snare";
+        q->clearSlot (0); q->clearSlot (1);
+        q->saveUserPreset (name + " plain", "Test");               // no bank in this one
+        q->storeSlot (3, "Keep");
+        q->loadUserPreset (OutsiderProcessor::userPresetFile (name + " plain"));
+        presetOk = presetOk && q->slotName (3) == "Keep";
+        OutsiderProcessor::userPresetFile (name).deleteFile();
+        OutsiderProcessor::userPresetFile (name + " plain").deleteFile();
+        q->clearSlot (3);
+        q->setStateInformation (m.getData(), (int) m.getSize());
+        std::printf ("preset with bank: %s\n", presetOk ? "ok" : "FAILED");
+    }
     // the noise of the snare differs from hit to hit, so compare the kind of sound: snare = many zero crossings
     auto near = [] (long x, long y) { return (x > 60) == (y > 60); };
     const bool ok = ! near (zs, zb) && near (z1, zs) && near (z2, zb) && near (z3, zb) && near (z4, zs) && near (z5, zb)
-                    && learnOk && q->ccFor ("cutoff") == 74 && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
+                    && learnOk && presetOk && q->ccFor ("cutoff") == 74 && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
     std::puts (ok ? "PCTEST OK" : "PCTEST FAILED");
     p->releaseResources(); q->releaseResources();
     return ok ? 0 : 1;

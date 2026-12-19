@@ -652,6 +652,14 @@ bool OutsiderProcessor::saveUserPreset (const String& name, const String& catego
     auto state = createState();
     state.setProperty ("presetName", clean, nullptr);
     state.setProperty ("category", category, nullptr);
+    // the program change list (instrument bank) travels with the preset when it is in use
+    bool anySlot = false;
+    for (int i = 0; i < kNumSlots; ++i) anySlot = anySlot || isSlotUsed (i);
+    if (anySlot)
+    {
+        state.setProperty ("pcOn", programChangeOn.load(), nullptr);
+        state.appendChild (slotsToTree(), nullptr);
+    }
     auto xml = state.createXml();
     if (xml == nullptr || ! xml->writeTo (userPresetFile (clean))) return false;
 
@@ -695,7 +703,18 @@ bool OutsiderProcessor::loadUserPreset (const File& file)
     // "Original SID noise" is a personal preference, not part of a sound
     auto* noiseParam = apvts.getParameter (ids::origNoise);
     const float keepNoise = noiseParam->getValue();
-    if (! applyState (ValueTree::fromXml (*xml))) return false;
+    auto state = ValueTree::fromXml (*xml);
+    // a preset saved with an instrument bank brings it back; presets without one keep the current bank
+    const auto slots = state.getChildWithName ("PROGRAMS");
+    const bool pcOn = (bool) state.getProperty ("pcOn", programChangeOn.load());
+    if (slots.isValid()) state.removeChild (slots, nullptr);
+    state.removeProperty ("pcOn", nullptr);
+    if (! applyState (state)) return false;
+    if (slots.isValid())
+    {
+        slotsFromTree (slots);
+        programChangeOn = pcOn;
+    }
     noiseParam->setValueNotifyingHost (keepNoise);
     currentUserPreset = file.getFileNameWithoutExtension();
     slotSoundName = {};
