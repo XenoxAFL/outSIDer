@@ -34,13 +34,147 @@ void drawProductName (Graphics& g, Rectangle<float> area, float height, Justific
 
 // ---------------------------------------------------------------------------
 
+namespace
+{
+    // fine horizontal grain, drawn very faintly over the panels
+    const Image& grainTile()
+    {
+        static Image tile = []
+        {
+            Image img (Image::ARGB, 256, 256, true);
+            Random rnd (0x51D);
+            Graphics g (img);
+            for (int y = 0; y < 256; ++y)
+            {
+                const float a = rnd.nextFloat() * 0.5f;
+                g.setColour (Colours::white.withAlpha (a * 0.022f));
+                const int x0 = rnd.nextInt (256), len = 30 + rnd.nextInt (120);
+                g.fillRect ((float) x0, (float) y, (float) len, 1.0f);
+                g.fillRect ((float) x0 - 256.0f, (float) y, (float) len, 1.0f);
+            }
+            return img;
+        }();
+        return tile;
+    }
+}
+
+void drawScrew (Graphics& g, Point<float> c, float r, float angle)
+{
+    auto body = Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (c);
+    g.setGradientFill (ColourGradient (Colour (0xff3a3a3a), c.x, body.getY(), Colour (0xff161616), c.x, body.getBottom(), false));
+    g.fillEllipse (body);
+    g.setColour (Colour (0xff0a0a0a));
+    g.drawEllipse (body, 0.8f);
+    // cross slot
+    g.setColour (Colour (0xff0b0b0b));
+    const auto t = AffineTransform::rotation (angle).translated (c);
+    Path p;
+    p.addRectangle (-r * 0.62f, -0.6f, r * 1.24f, 1.2f);
+    p.addRectangle (-0.6f, -r * 0.62f, 1.2f, r * 1.24f);
+    g.fillPath (p, t);
+    // highlight
+    g.setColour (Colours::white.withAlpha (0.10f));
+    g.drawEllipse (body.reduced (0.9f).translated (0.0f, -0.3f), 0.6f);
+}
+
+void drawInset (Graphics& g, Rectangle<float> r, float corner)
+{
+    Graphics::ScopedSaveState s (g);
+    Path clip;
+    clip.addRoundedRectangle (r, corner);
+    g.reduceClipRegion (clip);
+    g.setGradientFill (ColourGradient (Colours::black.withAlpha (0.55f), r.getX(), r.getY(),
+                                       Colours::transparentBlack, r.getX(), r.getY() + 5.0f, false));
+    g.fillRect (r.withHeight (6.0f));
+}
+
 void PanelBox::paint (Graphics& g)
 {
+    using namespace colours;
     auto r = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (colours::panel);
+    // a little depth: lighter at the top, a hint of grain, a soft top highlight
+    g.setGradientFill (ColourGradient (Colour (0xff171717), r.getX(), r.getY(), Colour (0xff101010), r.getX(), r.getBottom(), false));
     g.fillRoundedRectangle (r, 14.0f);
-    g.setColour (colours::panelBorder);
+    {
+        Graphics::ScopedSaveState s (g);
+        Path clip;
+        clip.addRoundedRectangle (r, 14.0f);
+        g.reduceClipRegion (clip);
+        g.setTiledImageFill (grainTile(), 0, 0, 1.0f);
+        g.fillRect (r);
+        g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.05f), r.getX(), r.getY(),
+                                           Colours::transparentWhite, r.getX(), r.getY() + 18.0f, false));
+        g.fillRect (r.withHeight (18.0f));
+    }
+    g.setColour (panelBorder);
     g.drawRoundedRectangle (r, 14.0f, 1.0f);
+    g.setColour (Colours::white.withAlpha (0.06f));
+    g.drawLine (r.getX() + 14.0f, r.getY() + 1.0f, r.getRight() - 14.0f, r.getY() + 1.0f, 1.0f);
+
+    if (screws && getWidth() > 120 && getHeight() > 60)
+    {
+        const float m = 9.0f, sr = 3.6f;
+        drawScrew (g, { r.getX() + m, r.getY() + m }, sr, 0.35f);
+        drawScrew (g, { r.getRight() - m, r.getY() + m }, sr, 1.10f);
+        drawScrew (g, { r.getX() + m, r.getBottom() - m }, sr, 0.80f);
+        drawScrew (g, { r.getRight() - m, r.getBottom() - m }, sr, 0.15f);
+    }
+}
+
+// ---------------------------------------------------------------------------
+
+Scope::Scope (std::function<int (float*, int)> readLatest) : read (std::move (readLatest))
+{
+    setInterceptsMouseClicks (false, false);
+    buf.resize (2048);
+    shown.resize (160, 0.0f);
+    startTimerHz (30);
+}
+
+void Scope::timerCallback()
+{
+    if (! read || ! isShowing()) return;
+    const int n = read (buf.data(), (int) buf.size());
+    if (n < 1024) return;
+    // trigger on a rising zero crossing in the first half, then show 640 samples
+    int start = 0;
+    for (int i = 1; i < n - 640; ++i)
+        if (buf[(size_t) i - 1] < 0.0f && buf[(size_t) i] >= 0.0f) { start = i; break; }
+    float peak = 0.0f;
+    for (int i = 0; i < 640; ++i) peak = jmax (peak, std::abs (buf[(size_t) (start + i)]));
+    const float target = 0.85f / jmax (0.04f, peak);
+    gain += (target - gain) * 0.2f;                       // smooth auto gain
+    for (size_t k = 0; k < shown.size(); ++k)
+        shown[k] = buf[(size_t) start + k * 4];
+    repaint();
+}
+
+void Scope::paint (Graphics& g)
+{
+    using namespace colours;
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const float corner = r.getHeight() * 0.5f;
+    g.setColour (well);
+    g.fillRoundedRectangle (r, corner);
+    drawInset (g, r, corner);
+    g.setColour (pillBorder);
+    g.drawRoundedRectangle (r, corner, 1.0f);
+
+    auto a = r.reduced (corner * 0.7f, 4.0f);
+    g.setColour (Colours::white.withAlpha (0.06f));
+    g.drawHorizontalLine ((int) a.getCentreY(), a.getX(), a.getRight());
+
+    Path p;
+    for (size_t k = 0; k < shown.size(); ++k)
+    {
+        const float x = a.getX() + a.getWidth() * (float) k / (float) (shown.size() - 1);
+        const float y = a.getCentreY() - jlimit (-1.0f, 1.0f, shown[k] * gain) * a.getHeight() * 0.5f;
+        if (k == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+    }
+    g.setColour (accent.withAlpha (0.25f));
+    g.strokePath (p, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (accent);
+    g.strokePath (p, PathStrokeType (1.4f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 
 void Caption::paint (Graphics& g)
@@ -220,6 +354,7 @@ void ValueBox::paint (Graphics& g)
     auto r = getLocalBounds().toFloat().reduced (0.5f);
     g.setColour (pill);
     g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+    drawInset (g, r, r.getHeight() * 0.5f);
     g.setColour (isMouseOverOrDragging() ? faint : pillBorder);
     g.drawRoundedRectangle (r, r.getHeight() * 0.5f, 1.0f);
 
@@ -281,8 +416,20 @@ LogoButton::LogoButton()
 
 void LogoButton::paint (Graphics& g)
 {
-    g.setOpacity (isMouseOver() ? 1.0f : 0.92f);
-    g.drawImage (logo, getLocalBounds().toFloat(), RectanglePlacement::centred);
+    using namespace colours;
+    // thin frame around the Particular-Sound logo
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (Colours::black);   // the logo picture has a black background
+    g.fillRoundedRectangle (r, 10.0f);
+    g.setColour (isMouseOver() ? accent.withAlpha (0.6f) : pillBorder);
+    g.drawRoundedRectangle (r, 10.0f, 1.0f);
+    {
+        Graphics::ScopedSaveState s (g);
+        g.setOpacity (isMouseOver() ? 1.0f : 0.92f);
+        g.drawImage (logo, r.reduced (14.0f, 6.0f), RectanglePlacement::centred);
+    }
+    drawScrew (g, { r.getX() + 6.5f, r.getCentreY() }, 2.6f, 0.5f);
+    drawScrew (g, { r.getRight() - 6.5f, r.getCentreY() }, 2.6f, 1.2f);
 }
 
 void LogoButton::mouseUp (const MouseEvent& e)

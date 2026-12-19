@@ -13,6 +13,25 @@ void drawProductName (juce::Graphics&, juce::Rectangle<float> area, float height
 struct PanelBox final : public juce::Component
 {
     void paint (juce::Graphics&) override;
+    bool screws = true;
+};
+
+// Small dark cross-head screw (panel corners).
+void drawScrew (juce::Graphics&, juce::Point<float> centre, float radius, float angle);
+
+// Inner shadow at the top edge of a recessed area (wells, value windows).
+void drawInset (juce::Graphics&, juce::Rectangle<float> area, float corner);
+
+// Live oscilloscope of the SID output, for the header.
+struct Scope final : public juce::Component, private juce::Timer
+{
+    explicit Scope (std::function<int (float*, int)> readLatest);
+    void paint (juce::Graphics&) override;
+private:
+    void timerCallback() override;
+    std::function<int (float*, int)> read;
+    std::vector<float> buf, shown;
+    float gain = 1.0f;
 };
 
 // Small uppercase caption with wide tracking.

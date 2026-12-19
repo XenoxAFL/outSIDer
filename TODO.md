@@ -11,6 +11,12 @@ Done in 0.7.1/0.7.2: program change on/off switch and import in the list, ASIO f
 
 Done in 0.8.0: PAL/NTSC switch removed (always PAL), Linux build (x86_64) for Linux DAWs and Maschine+. To check on the Maschine+: CPU load per instance, how parameters appear without the plugin GUI, presets / program change list.
 
+Done in 0.8.1: main controls first in the parameter order, Maschine+ panel pictures and tool.
+
+Done for 0.9.0 (not released yet): screws, panel depth, logo frame, C64 block strip, header oscilloscope.
+
+Open: test outSIDer and the PANEL page on Maschine+ (CPU load, panel, presets).
+
 ## Ideas (to evaluate first)
 
 - **SID instrument import** (own release later): analyse instruments from original C64 songs and rebuild them in outSIDer. Includes a simple player (play, jump, mute voices) as the way to find the sound; no separate stand-alone player.

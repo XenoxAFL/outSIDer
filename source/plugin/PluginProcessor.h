@@ -101,6 +101,9 @@ public:
     std::atomic<int> activeSlot { -1 };                     // slot of the last program change / load
     std::atomic<bool> programChangeOn { true };             // off: MIDI program changes are ignored (saved with the project)
     juce::String lastImportedName;                          // name of the last imported tracker instrument
+    // the last output samples for the header oscilloscope (message thread); returns how many were copied
+    int readScope (float* dest, int maxSamples) const;
+
     void flushProgramChange() { handleUpdateNowIfNeeded(); }  // message thread: apply a pending program change now (tests)
 
     // ---- instrument import (GoatTracker .ins, SID-Wizard .swi) into one voice
@@ -153,6 +156,10 @@ private:
     juce::String slotSoundName;                             // name of a sound loaded from a slot
     juce::ValueTree slotsToTree() const;
     void slotsFromTree (const juce::ValueTree&);
+
+    static constexpr int kScopeSize = 4096;               // power of two
+    std::array<float, kScopeSize> scopeRing {};
+    std::atomic<int> scopeWrite { 0 };
 
     bk::SidEngine engine;
     int currentProgram = 0;

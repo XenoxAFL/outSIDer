@@ -46,6 +46,22 @@ private:
     juce::TextButton prevPreset, nextPreset;
     SaveIconButton savePreset;
     ListIconButton programsButton;
+    const bool scopeDemo = juce::SystemStats::getEnvironmentVariable ("OUTSIDER_SCOPE_DEMO", {}).isNotEmpty();
+    Scope scope { [this] (float* d, int n)
+    {
+        if (scopeDemo)   // screenshots without an audio device: a pulse wave with some filter ringing
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float ph = std::fmod ((float) i / 96.0f, 1.0f);
+                const float sq = ph < 0.35f ? 0.7f : -0.7f;
+                d[i] = sq + 0.25f * std::sin ((float) i * 0.45f) * std::exp (-std::fmod ((float) i, 33.6f) / 12.0f);
+            }
+            return n;
+        }
+        return proc.readScope (d, n);
+    } };
+    bool showBlocks = true;    // C64 colour block strip under the header
     SavePresetOverlay saveOverlay;
     juce::Array<juce::File> userFiles;
     static constexpr int userIdBase = 1000;

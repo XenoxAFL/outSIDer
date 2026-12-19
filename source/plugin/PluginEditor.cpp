@@ -43,6 +43,7 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     addAndMakeVisible (savePreset);
     programsButton.onClick = [this] { programs.open(); };
     addAndMakeVisible (programsButton);
+    addAndMakeVisible (scope);
     programs.currentName = [this] { return presetButton.name; };
     programs.onImport = [this] { importInstrument (editVoice(), true); };
 
@@ -321,7 +322,26 @@ void MainView::paint (Graphics& g)
     using namespace colours;
     g.fillAll (bg);
 
-    drawProductName (g, { 42.0f, 22.0f, 360.0f, 38.0f }, 30.0f, Justification::centredLeft);
+    drawProductName (g, { 42.0f, 22.0f, 280.0f, 38.0f }, 30.0f, Justification::centredLeft);
+
+    if (showBlocks)
+    {
+        // thin strip of C64 colour blocks under the header, like on the Maschine+ panel
+        static const uint32 c64[] = { 0xff68372B, 0xff9A6759, 0xff6F4F25, 0xffB8C76F, 0xff9AD284, 0xff588D43,
+                                      0xff70A4B2, 0xff6C5EB5, 0xff352879, 0xff6F3D86, 0xff959595, 0xff6C6C6C };
+        static const int widths[] = { 70, 46, 96, 40, 84, 88, 40, 110, 58, 92, 44, 80 };
+        float x = 24.0f;
+        const float w = (float) designW - 48.0f;
+        int total = 0;
+        for (int wd : widths) total += wd + 4;
+        for (int i = 0; i < 12; ++i)
+        {
+            const float bw = (float) widths[i] * w / (float) total;
+            g.setColour (Colour (c64[i]).withAlpha (0.85f));
+            g.fillRoundedRectangle (x, 83.0f, bw - 4.0f, 5.0f, 2.0f);
+            x += bw;
+        }
+    }
     g.setFont (fonts::get (10.0f, fonts::Weight::SemiBold, 0.22f));
     g.setColour (faint.brighter (0.25f));
     g.drawText (U ("SID 6581 · 8580 SYNTHESIZER"), 46, 58, 360, 16, Justification::centredLeft, false);
@@ -330,12 +350,13 @@ void MainView::paint (Graphics& g)
 void MainView::resized()
 {
     // ---- header
-    prevPreset.setBounds (408, 32, 34, 34);
-    presetButton.setBounds (448, 32, 264, 34);
-    nextPreset.setBounds (718, 32, 34, 34);
-    savePreset.setBounds (764, 32, 34, 34);
-    programsButton.setBounds (808, 32, 34, 34);
-    logo.setBounds (designW - 40 - 238, 22, 238, 50);
+    prevPreset.setBounds (330, 32, 34, 34);
+    presetButton.setBounds (370, 32, 264, 34);
+    nextPreset.setBounds (640, 32, 34, 34);
+    savePreset.setBounds (686, 32, 34, 34);
+    programsButton.setBounds (730, 32, 34, 34);
+    scope.setBounds (782, 32, 112, 34);
+    logo.setBounds (designW - 32 - 262, 22, 262, 56);
 
     // ---- global strip
     globalPanel.setBounds (24, 94, designW - 48, 88);

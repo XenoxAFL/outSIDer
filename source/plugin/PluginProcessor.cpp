@@ -443,8 +443,25 @@ void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mi
     if (pos < numSamples)
         engine.render (out + pos, numSamples - pos);
 
+    // oscilloscope: keep the last samples (written here, read by the editor)
+    {
+        int w = scopeWrite.load (std::memory_order_relaxed);
+        for (int i = 0; i < numSamples; ++i)
+            scopeRing[(size_t) ((w + i) & (kScopeSize - 1))] = out[i];
+        scopeWrite.store ((w + numSamples) & (kScopeSize - 1), std::memory_order_release);
+    }
+
     for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
         buffer.copyFrom (ch, 0, buffer, 0, 0, numSamples);
+}
+
+int OutsiderProcessor::readScope (float* dest, int maxSamples) const
+{
+    const int n = jmin (maxSamples, kScopeSize / 2);
+    const int end = scopeWrite.load (std::memory_order_acquire);
+    for (int i = 0; i < n; ++i)
+        dest[i] = scopeRing[(size_t) ((end - n + i) & (kScopeSize - 1))];
+    return n;
 }
 
 // ---------------------------------------------------------------------------

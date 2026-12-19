@@ -232,6 +232,7 @@ void VoiceSequencer::paint (Graphics& g)
     const auto ga = gridArea();
     g.setColour (well);
     g.fillRoundedRectangle (ga.toFloat(), 8.0f);
+    drawInset (g, ga.toFloat(), 8.0f);
 
     if (linked)
     {

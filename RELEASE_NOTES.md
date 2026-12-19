@@ -3,6 +3,11 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.9.0
+
+- **Refined look:** screws in the panel corners, more depth (soft light from the top, a fine grain, recessed tracker and value windows), a thin frame around the Particular-Sound logo and a strip of C64 colour blocks under the header.
+- **Live oscilloscope** in the header shows the SID output.
+
 ### New in 0.8.1
 
 - **Parameter order:** the eight main sound controls come first (Cutoff, Resonance, Attack, Decay, Sustain, Release, Pulse Width, Volume), so hosts that show "the first page" of a plug-in — like the Maschine+ — put them on their knobs. Automation in existing projects is not affected.
