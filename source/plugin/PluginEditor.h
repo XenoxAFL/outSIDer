@@ -25,6 +25,12 @@ public:
 
 private:
     void timerCallback() override;
+    void mouseDown (const juce::MouseEvent&) override;   // every click starts a new undo step
+    bool keyPressed (const juce::KeyPress&) override;    // Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z, Ctrl+Y
+    void showKnobMenu (Knob&);                            // right-click on a knob: MIDI learn
+    int seenMidiMap = -1;
+    juce::String learningParam;
+public:
     void selectVoice (int v);
     int  editVoice() const;
     bool isLinked() const;

@@ -118,8 +118,39 @@ void VoiceSequencer::setPlayhead (int step, bool active)
     repaint();
 }
 
+namespace
+{
+    bool sameSequence (const bk::SeqData& a, const bk::SeqData& b)
+    {
+        if (a.loop != b.loop || a.steps.size() != b.steps.size() || a.pw != b.pw || a.cutoff != b.cutoff) return false;
+        for (size_t i = 0; i < a.steps.size(); ++i)
+            if (a.steps[i].pack() != b.steps[i].pack()) return false;
+        return true;
+    }
+
+    // one sequencer edit (a click, a drag, a menu action) as an undoable step
+    struct SequenceEdit final : UndoableAction
+    {
+        SequenceEdit (OutsiderProcessor& p, int v, bk::SeqData b, bk::SeqData a)
+            : proc (p), voice (v), before (std::move (b)), after (std::move (a)) {}
+        bool perform() override { apply (after); return true; }
+        bool undo() override    { apply (before); return true; }
+        int getSizeInUnits() override { return 1 + (int) after.steps.size(); }
+        void apply (const bk::SeqData& d)
+        {
+            bk::writeSequence (proc.sequences[(size_t) voice], d);
+            ++proc.sequenceGeneration;
+        }
+        OutsiderProcessor& proc;
+        int voice;
+        bk::SeqData before, after;
+    };
+}
+
 void VoiceSequencer::refresh()
 {
+    lastSnap = bk::readSequence (seq());
+    haveSnap = true;
     loopSwitch.setToggleState (seq().loop.load() >= 0, dontSendNotification);
     lengthBox.repaint();
     repaint();
@@ -127,6 +158,9 @@ void VoiceSequencer::refresh()
 
 void VoiceSequencer::changed()
 {
+    auto now = bk::readSequence (seq());
+    if (haveSnap && ! sameSequence (lastSnap, now))
+        proc.undoManager.perform (new SequenceEdit (proc, voice, lastSnap, now));
     refresh();
 }
 
@@ -821,12 +855,17 @@ void VoiceSequencer::showMenu()
     m.addItem (102, "Clear");
     m.addSeparator();
     m.addItem (110, U ("Import instrument…"), onImport != nullptr);
+    m.addSeparator();
+    m.addItem (120, U ("Undo  (\xe2\x8c\x98Z / Ctrl+Z)"), proc.undoManager.canUndo());
+    m.addItem (121, "Redo", proc.undoManager.canRedo());
 
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menuButton),
         [safe = Component::SafePointer<VoiceSequencer> (this)] (int r)
         {
             if (safe == nullptr || r <= 0) return;
             if (r == 110) { if (safe->onImport) safe->onImport (safe->voice); return; }
+            if (r == 120) { safe->proc.undoManager.undo(); return; }
+            if (r == 121) { safe->proc.undoManager.redo(); return; }
             if (r == 100) { clipboard = bk::readSequence (safe->seq()); clipboardValid = true; return; }
             if (r == 101) { if (clipboardValid) bk::writeSequence (safe->seq(), clipboard); safe->changed(); return; }
             if (r == 102)

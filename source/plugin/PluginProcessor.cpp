@@ -192,8 +192,9 @@ AudioProcessorValueTreeState::ParameterLayout OutsiderProcessor::createLayout()
 
 OutsiderProcessor::OutsiderProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "OUTSIDER", createLayout())
+      apvts (*this, &undoManager, "OUTSIDER", createLayout())
 {
+    for (auto& c : ccParam) c = -1;
     for (int i = 0; i < 23; ++i)
         gp[i] = apvts.getRawParameterValue (globalIds[i]);
 
@@ -361,6 +362,7 @@ void OutsiderProcessor::loadPatch (const bk::Patch& p)
         set (ids::v (v, "glide"), (float) in.glide);
         set (ids::v (v, "seqSpeed"), (float) in.seqSpeed);
     }
+    clearUndoSoon();
 }
 
 // ---------------------------------------------------------------------------
@@ -439,6 +441,22 @@ void OutsiderProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mi
         else if (m.isControllerOfType (1))         engine.modWheel (m.getControllerValue());
         else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allNotesOff();
         else if (m.isProgramChange())              applyProgramChange (m.getProgramChangeNumber());
+
+        // MIDI learn and learned controllers (CC 120+ are channel mode messages)
+        if (m.isController() && m.getControllerNumber() < 120)
+        {
+            const int cc = m.getControllerNumber();
+            if (const int target = learnTarget.exchange (-1); target >= 0)
+            {
+                for (auto& c : ccParam)
+                    if (c.load() == target) c = -1;
+                ccParam[(size_t) cc] = target;
+                ++midiMapGeneration;
+            }
+            if (const int idx = ccParam[(size_t) cc].load(); idx >= 0)
+                if (auto* prm = getParameters()[idx])
+                    prm->setValueNotifyingHost ((float) m.getControllerValue() / 127.0f);
+        }
     }
     if (pos < numSamples)
         engine.render (out + pos, numSamples - pos);
@@ -544,6 +562,7 @@ bool OutsiderProcessor::applyState (ValueTree state)
     apvts.replaceState (state);
     ++sequenceGeneration;
     resetRequested = true;
+    clearUndoSoon();
     return true;
 }
 
@@ -556,6 +575,7 @@ void OutsiderProcessor::getStateInformation (MemoryBlock& destData)
     state.setProperty ("hexView", hexView, nullptr);
     state.setProperty ("slotSound", slotSoundName, nullptr);
     state.setProperty ("pcOn", programChangeOn.load(), nullptr);
+    state.setProperty ("midiMap", midiMapToString(), nullptr);
     state.appendChild (slotsToTree(), nullptr);
 
     if (auto xml = state.createXml())
@@ -578,6 +598,8 @@ void OutsiderProcessor::setStateInformation (const void* data, int sizeInBytes)
     state.removeProperty ("slotSound", nullptr);
     programChangeOn = (bool) state.getProperty ("pcOn", true);
     state.removeProperty ("pcOn", nullptr);
+    midiMapFromString (state.getProperty ("midiMap", String()).toString());
+    state.removeProperty ("midiMap", nullptr);
     if (auto slots = state.getChildWithName ("PROGRAMS"); slots.isValid())
     {
         slotsFromTree (slots);
@@ -934,4 +956,62 @@ void OutsiderProcessor::slotsFromTree (const ValueTree& t)
         rebuildSlotSound (i);
     activeSlot = -1;
     ++slotListGeneration;
+}
+
+// ---------------------------------------------------------------------------
+// MIDI learn
+// ---------------------------------------------------------------------------
+int OutsiderProcessor::paramIndexOf (const String& paramId) const
+{
+    const auto& ps = getParameters();
+    for (int i = 0; i < ps.size(); ++i)
+        if (auto* p = dynamic_cast<AudioProcessorParameterWithID*> (ps[i]); p != nullptr && p->paramID == paramId)
+            return i;
+    return -1;
+}
+
+void OutsiderProcessor::startMidiLearn (const String& paramId)  { learnTarget = paramIndexOf (paramId); }
+
+bool OutsiderProcessor::isLearning (const String& paramId) const
+{
+    return learnTarget.load() >= 0 && learnTarget.load() == paramIndexOf (paramId);
+}
+
+void OutsiderProcessor::forgetMidi (const String& paramId)
+{
+    const int idx = paramIndexOf (paramId);
+    for (auto& c : ccParam)
+        if (c.load() == idx) c = -1;
+    ++midiMapGeneration;
+}
+
+int OutsiderProcessor::ccFor (const String& paramId) const
+{
+    const int idx = paramIndexOf (paramId);
+    for (int cc = 0; cc < 128; ++cc)
+        if (idx >= 0 && ccParam[(size_t) cc].load() == idx) return cc;
+    return -1;
+}
+
+String OutsiderProcessor::midiMapToString() const
+{
+    StringArray parts;
+    const auto& ps = getParameters();
+    for (int cc = 0; cc < 128; ++cc)
+        if (const int idx = ccParam[(size_t) cc].load(); idx >= 0)
+            if (auto* p = dynamic_cast<AudioProcessorParameterWithID*> (ps[idx]))
+                parts.add (String (cc) + "=" + p->paramID);
+    return parts.joinIntoString (";");
+}
+
+void OutsiderProcessor::midiMapFromString (const String& s)
+{
+    for (auto& c : ccParam) c = -1;
+    for (const auto& part : StringArray::fromTokens (s, ";", ""))
+    {
+        const int cc = part.upToFirstOccurrenceOf ("=", false, false).getIntValue();
+        const int idx = paramIndexOf (part.fromFirstOccurrenceOf ("=", false, false));
+        if (isPositiveAndBelow (cc, 120) && idx >= 0) ccParam[(size_t) cc] = idx;
+    }
+    ++midiMapGeneration;
 }

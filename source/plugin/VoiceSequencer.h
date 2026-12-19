@@ -101,5 +101,7 @@ private:
     static constexpr int headerH = 72, colHeadH = 20, rowH = 17;
 
     static bk::SeqData clipboard;
+    bk::SeqData lastSnap;                 // sequence as it was after the last edit (for undo)
+    bool haveSnap = false;
     static bool clipboardValid;
 };

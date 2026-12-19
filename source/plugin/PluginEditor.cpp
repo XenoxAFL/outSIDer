@@ -17,6 +17,14 @@ namespace
 
 MainView::MainView (OutsiderProcessor& p) : proc (p)
 {
+    addMouseListener (this, true);
+    setWantsKeyboardFocus (true);
+    Knob::contextHandler = [] (Knob& k)
+    {
+        if (auto* mv = k.findParentComponentOfClass<MainView>())
+            mv->showKnobMenu (k);
+    };
+
     auto& s = proc.apvts;
     auto param = [&s] (const String& id) -> RangedAudioParameter& { return *s.getParameter (id); };
 
@@ -275,6 +283,19 @@ void MainView::stepPreset (int delta)
 
 void MainView::timerCallback()
 {
+    if (const int g = proc.midiMapGeneration.load(); g != seenMidiMap)
+    {
+        if (seenMidiMap >= 0 && learningParam.isNotEmpty())
+        {
+            const int cc = proc.ccFor (learningParam);
+            auto* prm = proc.apvts.getParameter (learningParam);
+            if (cc >= 0 && prm != nullptr)
+                hint.setText (prm->getName (40) + U (" \xe2\x86\x92 MIDI CC ") + String (cc), dontSendNotification);
+            learningParam = {};
+        }
+        seenMidiMap = g;
+    }
+
     const bool linked = isLinked();
     if (linked != seenLink)
     {
@@ -511,6 +532,69 @@ void MainView::importInstrument (int voice, bool storeInSlot)
                 safe->proc.storeSlot (slot, safe->proc.lastImportedName);
                 safe->proc.loadSlot (slot);
                 safe->programs.refresh();
+            }
+        });
+}
+
+// ---------------------------------------------------------------------------
+// Undo / redo and MIDI learn
+// ---------------------------------------------------------------------------
+void MainView::mouseDown (const MouseEvent&)
+{
+    proc.undoManager.beginNewTransaction();
+}
+
+bool MainView::keyPressed (const KeyPress& k)
+{
+    const auto mods = k.getModifiers();
+    const bool cmd = mods.isCommandDown() || mods.isCtrlDown();
+    if (cmd && (k.getKeyCode() == 'Z' || k.getKeyCode() == 'z'))
+    {
+        if (mods.isShiftDown()) proc.undoManager.redo(); else proc.undoManager.undo();
+        return true;
+    }
+    if (cmd && (k.getKeyCode() == 'Y' || k.getKeyCode() == 'y'))
+    {
+        proc.undoManager.redo();
+        return true;
+    }
+    if (k == KeyPress::escapeKey && learningParam.isNotEmpty())
+    {
+        proc.cancelMidiLearn();
+        learningParam = {};
+        hint.setText ("MIDI learn cancelled", dontSendNotification);
+        return true;
+    }
+    return false;
+}
+
+void MainView::showKnobMenu (Knob& k)
+{
+    if (k.paramId.isEmpty()) return;
+    const auto id = k.paramId;
+    auto* prm = proc.apvts.getParameter (id);
+    const String name = prm != nullptr ? prm->getName (40) : id;
+    const int cc = proc.ccFor (id);
+
+    PopupMenu m;
+    m.addSectionHeader (name);
+    m.addItem (1, U ("MIDI Learn\xe2\x80\xa6"));
+    m.addItem (2, cc >= 0 ? "Forget MIDI CC " + String (cc) : String ("Forget MIDI"), cc >= 0);
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&k.slider),
+        [safe = Component::SafePointer<MainView> (this), id, name] (int r)
+        {
+            if (safe == nullptr) return;
+            if (r == 1)
+            {
+                safe->proc.startMidiLearn (id);
+                safe->learningParam = id;
+                safe->hint.setText (U ("MIDI learn \xe2\x80\x93 ") + name + U (": move a knob or fader on your MIDI controller (Esc cancels)"), dontSendNotification);
+                safe->grabKeyboardFocus();
+            }
+            else if (r == 2)
+            {
+                safe->proc.forgetMidi (id);
+                safe->hint.setText (name + ": MIDI controller removed", dontSendNotification);
             }
         });
 }

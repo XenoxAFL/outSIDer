@@ -72,6 +72,18 @@ int main()
     p->programChangeOn = false;
     const long z5 = signature (*p, 1, &r); std::printf ("PC off, PC 2:    zc %ld rms %.4f  (must stay bass)\n", z5, r);
     p->programChangeOn = true;
+    // MIDI learn
+    bool learnOk = false;
+    {
+        p->startMidiLearn ("cutoff");
+        auto sendCC = [&] (int v) { AudioBuffer<float> b (2, 512); MidiBuffer mb; mb.addEvent (MidiMessage::controllerEvent (1, 74, v), 0); p->processBlock (b, mb); };
+        sendCC (0);
+        const float lo = p->apvts.getRawParameterValue ("cutoff")->load();
+        sendCC (127);
+        const float hi = p->apvts.getRawParameterValue ("cutoff")->load();
+        std::printf ("MIDI learn: cutoff -> CC %d, CC 0 = %.0f, CC 127 = %.0f\n", p->ccFor ("cutoff"), lo, hi);
+        learnOk = p->ccFor ("cutoff") == 74 && lo < 1.0f && hi > 2000.0f;
+    }
     // project round trip
     MemoryBlock m; p->getStateInformation (m);
     std::unique_ptr<OutsiderProcessor> q (dynamic_cast<OutsiderProcessor*> (createPluginFilter()));
@@ -85,7 +97,7 @@ int main()
     // the noise of the snare differs from hit to hit, so compare the kind of sound: snare = many zero crossings
     auto near = [] (long x, long y) { return (x > 60) == (y > 60); };
     const bool ok = ! near (zs, zb) && near (z1, zs) && near (z2, zb) && near (z3, zb) && near (z4, zs) && near (z5, zb)
-                    && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
+                    && learnOk && q->ccFor ("cutoff") == 74 && q->slotName (0) == "Bass" && q->slotName (1) == "Snare" && ! q->isSlotUsed (2);
     std::puts (ok ? "PCTEST OK" : "PCTEST FAILED");
     p->releaseResources(); q->releaseResources();
     return ok ? 0 : 1;

@@ -193,6 +193,11 @@ void Caption::paint (Graphics& g)
 
 void FineSlider::mouseDown (const MouseEvent& e)
 {
+    if (e.mods.isPopupMenu())
+    {
+        if (onContextMenu) onContextMenu();
+        return;
+    }
     Slider::mouseDown (e);   // starts the host gesture, handles double-click reset
     dragProportion = valueToProportionOfLength (getValue());
     lastPos = e.position;
@@ -229,10 +234,12 @@ void Knob::attach (AudioProcessorValueTreeState& s, const String& paramId)
 {
     att.reset();
     att = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (s, paramId, slider);
+    this->paramId = paramId;
+    slider.onContextMenu = [this] { if (contextHandler) contextHandler (*this); };
     if (auto* p = s.getParameter (paramId))
     {
         slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
-        slider.setTooltip (p->getName (64) + U (" – drag (Shift = fine), double-click = default, click the value to type it (e.g. 120 ms, 1.5 s, 50 %)"));
+        slider.setTooltip (p->getName (64) + U (" – drag (Shift = fine), double-click = default, click the value to type it (e.g. 120 ms, 1.5 s, 50 %), right-click = MIDI learn"));
     }
 }
 

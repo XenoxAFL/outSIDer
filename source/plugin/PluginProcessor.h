@@ -78,6 +78,9 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     // ---- used by the editor
+    juce::UndoManager undoManager;                // knobs (via the value tree) and sequencer edits
+    // after a preset / state load: forget the history once the parameter values reached the tree
+    void clearUndoSoon() { undoClear.startTimer (300); }
     juce::AudioProcessorValueTreeState apvts;
     std::array<bk::Sequence, bk::kNumVoices> sequences;
 
@@ -103,6 +106,14 @@ public:
     juce::String lastImportedName;                          // name of the last imported tracker instrument
     // the last output samples for the header oscilloscope (message thread); returns how many were copied
     int readScope (float* dest, int maxSamples) const;
+
+    // ---- MIDI learn: CC number -> parameter (saved with the project)
+    void startMidiLearn (const juce::String& paramId);
+    void cancelMidiLearn()                         { learnTarget = -1; }
+    void forgetMidi (const juce::String& paramId);
+    int  ccFor (const juce::String& paramId) const;  // -1 = none
+    bool isLearning (const juce::String& paramId) const;
+    std::atomic<int> midiMapGeneration { 0 };
 
     void flushProgramChange() { handleUpdateNowIfNeeded(); }  // message thread: apply a pending program change now (tests)
 
@@ -156,6 +167,19 @@ private:
     juce::String slotSoundName;                             // name of a sound loaded from a slot
     juce::ValueTree slotsToTree() const;
     void slotsFromTree (const juce::ValueTree&);
+
+    struct UndoClear final : juce::Timer
+    {
+        explicit UndoClear (juce::UndoManager& u) : um (u) {}
+        void timerCallback() override { stopTimer(); um.clearUndoHistory(); }
+        juce::UndoManager& um;
+    } undoClear { undoManager };
+
+    std::array<std::atomic<int>, 128> ccParam;      // parameter index per CC, -1 = none
+    std::atomic<int> learnTarget { -1 };            // parameter index waiting for a CC
+    int paramIndexOf (const juce::String& paramId) const;
+    juce::String midiMapToString() const;
+    void midiMapFromString (const juce::String&);
 
     static constexpr int kScopeSize = 4096;               // power of two
     std::array<float, kScopeSize> scopeRing {};

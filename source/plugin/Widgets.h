@@ -52,6 +52,7 @@ struct Caption final : public juce::Component
 class FineSlider final : public juce::Slider
 {
 public:
+    std::function<void()> onContextMenu;      // right-click (MIDI learn menu)
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
 private:
@@ -69,6 +70,10 @@ struct Knob final : public juce::Component
     FineSlider slider;
     Caption caption;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> att;
+    juce::String paramId;
+
+    // set by the editor: what a right-click on any knob does (MIDI learn)
+    static inline std::function<void (Knob&)> contextHandler;
 };
 
 // Pill shaped segmented control (like "MONO | L/R | M/S").
