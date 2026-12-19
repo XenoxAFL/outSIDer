@@ -17,6 +17,13 @@ Done for 0.9.0 (not released yet): screws, panel depth, logo frame, C64 block st
 
 Maschine+: outSIDer 0.9.0 loads and plays (2026-12-19). Open: PANEL page and CPU load per instance.
 
+## Plan for 1.0 (free and open source: no code signing, no installer)
+
+- **Factory library: 64 presets** by Particular-Sound (Frank is working on them). Frank's `.outsider` files become the factory bank (embedded in the plug-in, categories as saved).
+- **Instrument import from .sid songs** with a small player (see below).
+- **Manual (PDF)** with the start picture as cover: all areas, hex values, tables, program change list, tracker import, Maschine+.
+- To decide: undo/redo, copy/paste a whole voice (knobs and tables), MIDI learn, 2SID mode (two chips, six voices, stereo).
+
 ## Ideas (to evaluate first)
 
 - **SID instrument import** (own release later): analyse instruments from original C64 songs and rebuild them in outSIDer. Includes a simple player (play, jump, mute voices) as the way to find the sound; no separate stand-alone player.
