@@ -6,9 +6,11 @@ A synthesizer plugin that emulates the Commodore 64 SID chip (6581 and 8580) cyc
 
 Formats: **AU** (Logic), **VST3** (Ableton and others), **CLAP**, **Standalone**.
 
-<img width="984" height="780" alt="outSIDer_Mainv0 7 1" src="https://github.com/user-attachments/assets/b503ad2b-cbfb-458d-8e64-3a394e96f190" />
+<img width="1382" height="1083" alt="Bildschirmfoto 2026-12-19 um 16 34 15" src="https://github.com/user-attachments/assets/2a7e80bd-544d-41a2-a2ff-23ae95d2d184" />
 
-<img width="971" height="774" alt="outSIDer_InstrumentListv0 7 1" src="https://github.com/user-attachments/assets/2065038f-9355-4aca-9246-0c365ef265a0" />
+<img width="1387" height="1084" alt="Bildschirmfoto 2026-12-19 um 16 34 30" src="https://github.com/user-attachments/assets/a35eb3d6-5cb3-43f6-a9fa-4e7d3b3b11ff" />
+
+<img width="1391" height="1088" alt="Bildschirmfoto 2026-12-19 um 16 34 51" src="https://github.com/user-attachments/assets/06a9d942-e550-4808-9e9a-66b7ac6a7370" />
 
 **Download:** ready-to-use packages for Windows, macOS and Linux are on the [Releases page](https://github.com/XenoxAFL/outSIDer/releases/latest).
 
