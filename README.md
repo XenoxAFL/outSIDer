@@ -84,6 +84,8 @@ Dragging over several rows in the flag columns (G, R, S, A) paints them. **Lengt
 
 **Import from .sid songs:** pick a `.sid` file in *Import instrument…*. outSIDer plays the song's own player routine in the background and lists every sound it finds (voice, how often it is used, first use). Click a sound to hear it in the song (the player starts just before its first use), mute song voices with 1 / 2 / 3, click the progress bar to jump, Space plays or stops. Double-click a sound or press *Import* to put it into the chosen voice; the player speed (multispeed songs) is set too. Cmd-click (Ctrl-click) or Shift-click marks several sounds; *Import N to slots* stores them in the next free program change slots from the selected slot on, skipping used slots. Steps whose pitch never changes in the song (drums, noise hits) are absolute notes, the others follow the keyboard.
 
+**.sid to MIDI:** *Export MIDI…* in the .sid window writes the song's notes as a MIDI file with one track per SID voice and Program Changes that switch to the matching slots (the slots you imported to in that window, otherwise slot = sound number). The tempo is taken from the note grid.
+
 **Undo / redo:** Cmd+Z / Ctrl+Z undoes knob, switch and sequencer changes, Cmd+Shift+Z / Ctrl+Shift+Z (or Ctrl+Y) redoes them. Loading a preset starts a fresh history.
 
 **MIDI learn:** right-click a knob → *MIDI Learn…* and move a controller (CC 0–119). Right-click again → *Forget MIDI CC* to remove it. Saved with the project.

@@ -207,6 +207,7 @@ namespace
         bool routed = false;
         int res = 0, mode = 0;
         int gateFrames = 0;
+        int length = 1;                         // calls until gate off / next note
     };
 
     std::string waveKey (const Occurrence& o)
@@ -302,6 +303,11 @@ std::vector<DetectedInstrument> detectInstruments (const SidLog& log, const SidT
             Occurrence o;
             o.voice = v;
             o.frame = f0;
+            {
+                int k = 1;
+                while (f0 + k < fEnd && (F[(size_t) (f0 + k)].regs[(size_t) cr] & 1)) ++k;
+                o.length = k;
+            }
             const auto& r0 = F[(size_t) (f0 + k0)].regs;
             o.ad = r0[(size_t) (v * 7 + 5)];
             o.sr = r0[(size_t) (v * 7 + 6)];
@@ -551,11 +557,149 @@ std::vector<DetectedInstrument> detectInstruments (const SidLog& log, const SidT
         di.firstFrame = occ[(size_t) g.idx[0]].frame;
         for (int i : g.idx) di.firstFrame = std::min (di.firstFrame, occ[(size_t) i].frame);
         di.firstSeconds = di.firstFrame / log.callsPerSecond;
+        for (int i : g.idx)
+        {
+            const auto& q = occ[(size_t) i];
+            SidNote n;
+            n.voice = q.voice; n.frame = q.frame; n.length = std::max (1, q.length);
+            const double pitch = absolute ? 60.0 : q.base;
+            n.note = clampi ((int) std::lround (pitch >= 0 ? pitch : 60.0), 0, 127);
+            di.notes.push_back (n);
+        }
         di.absolutePitch = absolute;
         out.push_back (std::move (di));
     }
     (void) tune;
     return out;
+}
+
+// ============================================================================ MIDI
+std::vector<uint8_t> writeMidiFile (const SidLog& log, const std::vector<DetectedInstrument>& sounds,
+                                    const std::string& title, double* bpmOut, const std::vector<int>* programOf)
+{
+    auto programFor = [&] (int sound)
+    {
+        if (programOf != nullptr && sound < (int) programOf->size() && (*programOf)[(size_t) sound] >= 0)
+            return (*programOf)[(size_t) sound];
+        return sound;
+    };
+    struct Ev { int voice, frame, length, note, sound; };
+    std::vector<Ev> evs;
+    for (int si = 0; si < (int) sounds.size(); ++si)
+        for (const auto& n : sounds[(size_t) si].notes)
+            evs.push_back ({ n.voice, n.frame, n.length, n.note, si });
+    std::sort (evs.begin(), evs.end(), [] (const Ev& a, const Ev& b)
+               { return a.frame != b.frame ? a.frame < b.frame : a.voice < b.voice; });
+
+    // grid: player calls per 16th note, the step that most note starts sit on
+    // grid: player calls per 16th note. Take the coarsest step that nearly all note starts
+    // sit on, as long as the tempo stays at 80 BPM or faster; else the best-fitting step.
+    int grid = 6 * std::max (1, log.speedFactor);
+    int phase = 0;
+    {
+        // only starts that are not a quick retrigger (echo / double hit) of the voice's last note
+        std::vector<int> starts;
+        int lastOn[3] = { -1000000, -1000000, -1000000 };
+        const int minGap = 3 * std::max (1, log.speedFactor);
+        for (const auto& e : evs)
+        {
+            if (e.frame - lastOn[e.voice] >= minGap) starts.push_back (e.frame);
+            lastOn[e.voice] = e.frame;
+        }
+        int bestFit = grid; double bestScore = -1.0; int coarse = -1;
+        for (int gsz = std::max (1, log.speedFactor); ! starts.empty() && gsz <= 16 * std::max (1, log.speedFactor); ++gsz)
+        {
+            std::vector<int> perPhase ((size_t) gsz, 0);
+            for (int f : starts) ++perPhase[(size_t) (f % gsz)];
+            const int hit = *std::max_element (perPhase.begin(), perPhase.end());
+            const double score = (double) hit / (double) starts.size();
+            const double bpmHere = 60.0 / (gsz / log.callsPerSecond * 4.0);
+            if (score > bestScore + 1e-9) { bestScore = score; bestFit = gsz; }
+            if (score >= 0.9 && bpmHere >= 80.0) coarse = gsz;
+        }
+        grid = coarse > 0 ? coarse : bestFit;
+        std::vector<int> perPhase ((size_t) grid, 0);
+        for (int f : starts) ++perPhase[(size_t) (f % grid)];
+        phase = (int) (std::max_element (perPhase.begin(), perPhase.end()) - perPhase.begin());
+    }
+    constexpr int ppq = 480, ticks16 = ppq / 4;
+    const double secondsPer16 = grid / log.callsPerSecond;
+    const double bpm = 60.0 / (secondsPer16 * 4.0);
+    if (bpmOut != nullptr) *bpmOut = bpm;
+    // notes on the grid, after one bar of lead-in
+    auto tickOf = [&] (int frame)
+    {
+        return (uint32_t) std::max (0L, std::lround ((double) (frame - phase) * ticks16 / grid) + 16L * ticks16);
+    };
+
+    auto varLen = [] (std::vector<uint8_t>& v, uint32_t x)
+    {
+        uint8_t buf[5]; int n = 0;
+        buf[n++] = (uint8_t) (x & 0x7f);
+        while ((x >>= 7) != 0) buf[n++] = (uint8_t) (0x80 | (x & 0x7f));
+        while (n > 0) v.push_back (buf[--n]);
+    };
+    auto be32 = [] (std::vector<uint8_t>& v, uint32_t x) { for (int i = 3; i >= 0; --i) v.push_back ((uint8_t) (x >> (i * 8))); };
+    auto chunk = [&] (std::vector<uint8_t>& file, const std::vector<uint8_t>& body)
+    {
+        file.insert (file.end(), { 'M', 'T', 'r', 'k' });
+        be32 (file, (uint32_t) body.size());
+        file.insert (file.end(), body.begin(), body.end());
+    };
+    auto text = [&] (std::vector<uint8_t>& t, uint8_t type, const std::string& s)
+    {
+        varLen (t, 0); t.push_back (0xff); t.push_back (type); varLen (t, (uint32_t) s.size());
+        t.insert (t.end(), s.begin(), s.end());
+    };
+
+    std::vector<uint8_t> file { 'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1, 0, 4, (uint8_t) (ppq >> 8), (uint8_t) (ppq & 0xff) };
+
+    std::vector<uint8_t> t0;
+    text (t0, 0x03, title);
+    const uint32_t usPerQ = (uint32_t) std::lround (60000000.0 / bpm);
+    varLen (t0, 0); t0.insert (t0.end(), { 0xff, 0x51, 0x03, (uint8_t) (usPerQ >> 16), (uint8_t) (usPerQ >> 8), (uint8_t) usPerQ });
+    varLen (t0, 0); t0.insert (t0.end(), { 0xff, 0x58, 0x04, 4, 2, 24, 8 });
+    varLen (t0, 0); t0.insert (t0.end(), { 0xff, 0x2f, 0x00 });
+    chunk (file, t0);
+
+    for (int v = 0; v < 3; ++v)
+    {
+        struct Raw { uint32_t tick; int order; uint8_t a, b, c; int len; };
+        std::vector<Raw> raw;
+        std::vector<const Ev*> mine;
+        for (const auto& e : evs) if (e.voice == v) mine.push_back (&e);
+        int lastSound = -1;
+        for (size_t i = 0; i < mine.size(); ++i)
+        {
+            const auto& e = *mine[i];
+            const uint32_t on = tickOf (e.frame);
+            uint32_t off = tickOf (e.frame + e.length);
+            if (i + 1 < mine.size()) off = std::min (off, tickOf (mine[i + 1]->frame));
+            if (off <= on) off = on + 1;
+            const auto ch = (uint8_t) v;
+            if (e.sound != lastSound && programFor (e.sound) < 32)
+            {
+                raw.push_back ({ on, 1, (uint8_t) (0xc0 | ch), (uint8_t) programFor (e.sound), 0, 2 });
+                lastSound = e.sound;
+            }
+            raw.push_back ({ on, 2, (uint8_t) (0x90 | ch), (uint8_t) e.note, 100, 3 });
+            raw.push_back ({ off, 0, (uint8_t) (0x80 | ch), (uint8_t) e.note, 0, 3 });
+        }
+        std::stable_sort (raw.begin(), raw.end(), [] (const Raw& a, const Raw& b)
+                          { return a.tick != b.tick ? a.tick < b.tick : a.order < b.order; });
+        std::vector<uint8_t> t;
+        text (t, 0x03, "SID voice " + std::to_string (v + 1));
+        uint32_t now = 0;
+        for (const auto& r : raw)
+        {
+            varLen (t, r.tick - now); now = r.tick;
+            t.push_back (r.a); t.push_back (r.b);
+            if (r.len == 3) t.push_back (r.c);
+        }
+        varLen (t, 0); t.insert (t.end(), { 0xff, 0x2f, 0x00 });
+        chunk (file, t);
+    }
+    return file;
 }
 
 // ============================================================================ render

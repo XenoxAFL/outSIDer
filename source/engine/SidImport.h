@@ -55,8 +55,17 @@ struct SidLog
 // Runs a song (subtune 1..songs) for the given number of seconds and logs the SID writes.
 SidLog runSidTune (const SidTune& tune, int subtune, double seconds);
 
+struct SidNote
+{
+    int voice = 0;        // SID voice 0..2
+    int frame = 0;        // player call where the note starts
+    int length = 1;       // player calls until gate off (or the next note)
+    int note = 60;        // MIDI note of the played pitch
+};
+
 struct DetectedInstrument
 {
+    std::vector<SidNote> notes;    // every use of this sound in the song
     ImportedInstrument data;       // ready for OutsiderProcessor::importInstrument style use
     int voice = 0;                 // SID voice it was found on (first use)
     int uses = 0;                  // how many notes used this sound
@@ -67,6 +76,14 @@ struct DetectedInstrument
 
 // Groups the notes of a log into instruments, most used first.
 std::vector<DetectedInstrument> detectInstruments (const SidLog& log, const SidTune& tune, int maxInstruments = 64);
+
+// Writes a standard MIDI file (type 1): one track per SID voice (channels 1-3), notes as
+// played, and a Program Change before each note whose sound differs from the last one:
+// sound n of the list -> Program Change n (1..32), or the slot given in programOf.
+// The tempo is guessed from the note grid so the notes sit on the DAW's grid.
+std::vector<uint8_t> writeMidiFile (const SidLog& log, const std::vector<DetectedInstrument>& sounds,
+                                    const std::string& title, double* bpmOut = nullptr,
+                                    const std::vector<int>* programOf = nullptr);   // per sound: 0..31 slot, -1 = sound number
 
 // Renders the logged register writes through a SID emulation (the song itself), e.g. for
 // a preview: mono floats at sampleRate. voiceMask: bit n = voice n audible.

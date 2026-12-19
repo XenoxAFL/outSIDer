@@ -3,6 +3,10 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.10.1
+
+- **.sid songs to MIDI:** *Export MIDI…* in the .sid window saves the song's notes as a MIDI file: one track per SID voice (channels 1–3), the tempo guessed from the note grid (notes sit on the DAW grid, one bar lead-in), and a Program Change before each note whose sound changes. Sounds you imported into program change slots in that window use their slot number; the others use their number in the list (import sounds 01–N into slots 1–N). Arpeggios stay in the sounds, so only the base note is written. Tip: duplicate the outSIDer track for voices 2 and 3, the slot list is copied with it.
+
 ### New in 0.10.0
 
 - **Import sounds from .sid songs:** choose a `.sid` file in *Import instrument…* (··· menu of a voice, preset browser or program change list). outSIDer runs the song's own player, finds the sounds used in it (waveform/arpeggio program, ADSR, pulse width, filter, vibrato, player speed) and lists them with voice, how often they are used and when they are first heard. A small player plays the song: click a sound to hear it in the song, mute voices 1–3, jump with the progress bar, switch between the songs of a file. Double-click or *Import* puts the sound into voice 1, 2 or 3 (from the program change list: straight into the selected slot). **Several at once:** Cmd-click (Windows/Linux: Ctrl-click) or Shift-click marks several sounds; *Import N to slots* puts them into the next free program change slots from the selected slot on (used slots are skipped, never overwritten). Drum steps keep their fixed pitch, melodic steps follow the keyboard. Songs that run their music outside an interrupt (some RSID files) and digi/volume tricks cannot be imported; songs faster than 4x are imported at 4x.

@@ -54,8 +54,12 @@ SidBrowser::SidBrowser (OutsiderProcessor& p) : proc (p)
     importButton.setTooltip ("Import the selected sound (double-click a row does the same)");
     importButton.onClick = [this] { importSelected(); };
     closeButton.onClick  = [this] { close(); };
+    midiButton.setButtonText (U ("Export MIDI\xe2\x80\xa6"));
+    midiButton.setTooltip ("Save the song's notes as a MIDI file: one track per SID voice, "
+                           "Program Change n before each note that uses sound n of this list");
+    midiButton.onClick = [this] { exportMidi(); };
 
-    for (auto* b : { &prevSong, &nextSong, &playButton, &importButton, &closeButton })
+    for (auto* b : { &prevSong, &nextSong, &playButton, &importButton, &midiButton, &closeButton })
         addAndMakeVisible (b);
     for (int v = 0; v < 3; ++v) { addAndMakeVisible (mute[v]); addAndMakeVisible (target[v]); }
 }
@@ -84,6 +88,7 @@ String SidBrowser::open (const File& file, int targetVoice, bool storeInSlot, in
         return String (tune.error);
 
     fileName = file.getFileNameWithoutExtension();
+    sidFile  = file;
     subtune  = tune.startSong;
     voice    = jlimit (0, 2, targetVoice);
     toSlot   = storeInSlot;
@@ -108,8 +113,10 @@ String SidBrowser::analyse()
 {
     proc.sidPreview.setSong (nullptr, true);
     sounds.clear();
+    soundSlot.clear();
     marked.clear();
     selected = -1;
+    statusText.clear();
 
     auto l = std::make_shared<bk::SidLog> (bk::runSidTune (tune, subtune, kAnalyseSeconds));
     String error;
@@ -117,6 +124,7 @@ String SidBrowser::analyse()
     {
         log = l;
         sounds = bk::detectInstruments (*log, tune, 64);
+        soundSlot.assign (sounds.size(), -1);
         if (sounds.empty()) error = "No sounds found in this song.";
         proc.sidPreview.setSong (log, tune.model != 2);
     }
@@ -161,6 +169,7 @@ void SidBrowser::resized()
     for (int v = 0; v < 3; ++v)
         target[v].setBounds (c.getX() + 30 + 110 + v * 40, by, 36, 34);
     importButton.setBounds (target[2].getRight() + 16, by, 170, 34);
+    midiButton.setBounds (importButton.getRight() + 12, by, 150, 34);
     closeButton.setBounds (c.getRight() - 30 - 120, by, 120, 34);
 }
 
@@ -220,6 +229,11 @@ void SidBrowser::paint (Graphics& g)
     {
         g.setColour (accent);
         g.drawText (errorText, x, hy, w, 20, Justification::centredLeft, true);
+    }
+    else if (statusText.isNotEmpty())
+    {
+        g.setColour (accent);
+        g.drawText (statusText, x, hy, w, 20, Justification::centredLeft, true);
     }
     else
     {
@@ -327,6 +341,7 @@ void SidBrowser::importSelected()
     {
         proc.storeSlot (slot, proc.lastImportedName);
         proc.loadSlot (slot);
+        soundSlot[(size_t) selected] = slot;
         info << U (" \xc2\xb7 stored in slot ") << (slot + 1);
     }
     if (onImported) onImported (voice, info);
@@ -347,6 +362,7 @@ void SidBrowser::importToSlots()
         imp.name = (songName + " " + String::fromUTF8 (imp.name.c_str())).toStdString();
         proc.applyImported (voice, imp, fileName, info, log ? log->tickMul() : 1);
         proc.storeSlot (next, proc.lastImportedName);
+        soundSlot[(size_t) index] = next;
         if (first < 0) first = next;
         last = next;
         ++done;
@@ -367,6 +383,47 @@ void SidBrowser::importToSlots()
     if (onImported) onImported (voice, info);
 }
 
+void SidBrowser::exportMidi()
+{
+    if (! log || sounds.empty()) return;
+    const String songName = tune.name.empty() ? fileName : String::fromUTF8 (tune.name.c_str());
+    const auto suggestion = sidFile.getSiblingFile (File::createLegalFileName (songName)
+                                                    + (tune.songs > 1 ? " song " + String (subtune) : String()) + ".mid");
+    chooser = std::make_unique<FileChooser> ("Export MIDI", suggestion, "*.mid");
+    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles
+                              | FileBrowserComponent::warnAboutOverwriting,
+        [safe = Component::SafePointer<SidBrowser> (this), songName] (const FileChooser& fc)
+        {
+            if (safe == nullptr) return;
+            auto file = fc.getResult();
+            if (file == File()) return;
+            if (! file.hasFileExtension ("mid")) file = file.withFileExtension ("mid");
+
+            double bpm = 120.0;
+            const auto data = bk::writeMidiFile (*safe->log, safe->sounds, songName.toStdString(), &bpm, &safe->soundSlot);
+            if (! file.replaceWithData (data.data(), data.size()))
+            {
+                AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Export MIDI",
+                                                  "Could not write " + file.getFullPathName());
+                return;
+            }
+            int mapped = 0;
+            for (int sl : safe->soundSlot) if (sl >= 0) ++mapped;
+            const int n = jmin (32, (int) safe->sounds.size());
+            String msg = "Saved " + file.getFileName() + U (" \xc2\xb7 ")
+                       + String (bpm, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + U (" BPM \xc2\xb7 ");
+            if (mapped == (int) safe->sounds.size())
+                msg << "Program Changes match the slots you imported to";
+            else if (mapped > 0)
+                msg << "imported sounds use their slots, the others their sound number";
+            else
+                msg << U ("Program Change = sound number: import sounds 01\xe2\x80\x93") << String (n).paddedLeft ('0', 2)
+                    << " into slots 1" << U ("\xe2\x80\x93") << n;
+            safe->statusText = msg;
+            safe->repaint();
+        });
+}
+
 void SidBrowser::updateButtons()
 {
     const bool has = log != nullptr;
@@ -374,6 +431,7 @@ void SidBrowser::updateButtons()
     playButton.setButtonText (proc.sidPreview.isPlaying() ? "Stop" : "Play");
     playButton.setToggleState (proc.sidPreview.isPlaying(), dontSendNotification);
     importButton.setEnabled (isPositiveAndBelow (selected, (int) sounds.size()));
+    midiButton.setEnabled (has && ! sounds.empty());
     if (marked.size() > 1)
         importButton.setButtonText ("Import " + String ((int) marked.size()) + " to slots");
     else

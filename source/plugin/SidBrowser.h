@@ -59,6 +59,7 @@ private:
     void select (int index, bool jump, const juce::ModifierKeys& mods = {});
     void importSelected();
     void importToSlots();
+    void exportMidi();
     void togglePlay();
     void updateButtons();
     void timerCallback() override;
@@ -68,9 +69,12 @@ private:
     bk::SidTune tune;
     std::shared_ptr<bk::SidLog> log;
     std::vector<bk::DetectedInstrument> sounds;
-    juce::String fileName, errorText;
+    juce::String fileName, errorText, statusText;
+    juce::File sidFile;
+    std::unique_ptr<juce::FileChooser> chooser;
     int subtune = 1, selected = -1, voice = 0, slot = 0;
-    std::set<int> marked;                       // Cmd/Ctrl- or Shift-click: several sounds for the slots
+    std::set<int> marked;
+    std::vector<int> soundSlot;                 // slot each sound was imported to (-1: none), for the MIDI export                       // Cmd/Ctrl- or Shift-click: several sounds for the slots
     bool toSlot = false;
 
     juce::Viewport viewport;
@@ -78,5 +82,5 @@ private:
     Progress progress { *this };
     juce::TextButton prevSong { "<" }, nextSong { ">" }, playButton { "Play" };
     juce::TextButton mute[3], target[3];
-    juce::TextButton importButton { "Import" }, closeButton { "Close" };
+    juce::TextButton importButton { "Import" }, midiButton, closeButton { "Close" };
 };
