@@ -23,12 +23,20 @@ Then let your DAW rescan its plugins (Bitwig, Reaper, Ardour, ...).
 outSIDer appears under the manufacturer "Particular-Sound".
 
 Maschine+ (firmware 2.4, Maschine Plus Lab):
-  The Maschine+ loads third-party VST3 plugins for Linux from its SD card.
-  Copy the folder "outSIDer.vst3" to the plugin location described in the
-  Maschine Plus Lab manual, then select outSIDer in a sound's plugin menu.
+  1. On the Maschine+: SETTINGS > SYSTEM > ADVANCED, UNLOCK, switch on Custom VSTs.
+  2. Copy the folder "outSIDer.vst3" DIRECTLY into "Native Instruments/VST" on the SD card:
+       Native Instruments/VST/outSIDer.vst3/Contents/x86_64-linux/outSIDer.so
+     (not inside another folder such as "outSIDer-Linux").
+  3. Copying on a Mac creates hidden "._" files that break the scan. Copy without them:
+       COPYFILE_DISABLE=1 cp -R outSIDer.vst3 "/Volumes/<SD card>/Native Instruments/VST/"
+     or clean the card before ejecting:  dot_clean "/Volumes/<SD card>"
+  4. Press RESCAN, then switch the Maschine+ off and on (it reads the plug-in list at start).
+  5. outSIDer appears in a sound's plug-in menu under VST3 > Particular-Sound.
+  If an older copy was in another folder, delete its entry in
+  "Native Instruments/VST/.descriptors" (Particular-Sound_outSIDer_...json) and RESCAN.
+  outSIDer needs outSIDer 0.9.0 or newer on Maschine+ (C++ runtime built in).
 
-Required libraries (normally already installed): ALSA, FreeType, fontconfig,
-X11 (libX11, libXext, libXrandr, libXinerama, libXcursor, libXcomposite).
-Built on Ubuntu 22.04 (glibc 2.35); older systems may not run it.
+The VST3 and CLAP plug-ins only need glibc 2.35 or newer (C++ runtime and FreeType
+are built in). The standalone app also uses ALSA/JACK and X11.
 
 outSIDer is free software under the GNU GPL v3 (see LICENSE).

@@ -15,7 +15,7 @@ Done in 0.8.1: main controls first in the parameter order, Maschine+ panel pictu
 
 Done for 0.9.0 (not released yet): screws, panel depth, logo frame, C64 block strip, header oscilloscope.
 
-Open: test outSIDer and the PANEL page on Maschine+ (CPU load, panel, presets).
+Maschine+: outSIDer 0.9.0 loads and plays (2026-12-19). Open: PANEL page and CPU load per instance.
 
 ## Ideas (to evaluate first)
 
