@@ -7,6 +7,7 @@ Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequen
 
 - **Refined look:** screws in the panel corners, more depth (soft light from the top, a fine grain, recessed tracker and value windows), a thin frame around the Particular-Sound logo and a strip of C64 colour blocks under the header.
 - **Live oscilloscope** in the header shows the SID output.
+- **Linux: portable build** — the C++ runtime and FreeType are linked in and fontconfig is no longer used, so the plugin only needs libc and libm. Fixes "Create VST3 modules failed" on Maschine+.
 
 ### New in 0.8.1
 

@@ -91,11 +91,33 @@ jobs:
           sudo apt-get install -y -q ninja-build libasound2-dev libjack-jackd2-dev libfreetype6-dev libfontconfig1-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
 
+      - name: Static FreeType (position independent, no extra libraries)
+        run: |
+          git clone -q --depth 1 --branch VER-2-13-3 https://github.com/freetype/freetype.git ft
+          cmake -S ft -B ft/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON \
+            -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON -DCMAKE_INSTALL_PREFIX="$PWD/ftprefix"
+          cmake --build ft/build
+          cmake --install ft/build
+
       - name: Configure
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF
+        # portable: C++ runtime and FreeType linked in, no fontconfig, so hosts with a minimal
+        # system (Maschine+) only need libc and libm
+        run: |
+          PKG_CONFIG_PATH="$PWD/ftprefix/lib/pkgconfig" cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBK_COPY_AFTER_BUILD=OFF -DBK_BUILD_TESTS=OFF -DBK_PORTABLE_LINUX=ON
 
       - name: Build
         run: cmake --build build --parallel --target OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone
+
+      - name: Check dependencies
+        run: |
+          so=build/OutSIDer_artefacts/Release/VST3/outSIDer.vst3/Contents/x86_64-linux/outSIDer.so
+          readelf -d "$so" | grep NEEDED
+          objdump -T "$so" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
+          if readelf -d "$so" | grep NEEDED | grep -vE 'libc\.so|libm\.so|ld-linux|libpthread|libdl\.so|librt\.so'; then
+            echo "unexpected shared library dependency"; exit 1
+          fi
 
       - name: Package
         run: |

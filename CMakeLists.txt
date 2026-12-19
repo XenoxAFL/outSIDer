@@ -142,3 +142,17 @@ if(BK_BUILD_TESTS)
     target_compile_features(pc_test PRIVATE cxx_std_17)
     target_link_libraries(pc_test PRIVATE OutSIDer)
 endif()
+
+# Portable Linux build (e.g. for Maschine+): no fontconfig (our font is embedded),
+# libstdc++/libgcc linked in, unused shared libraries dropped. Pair it with a static,
+# position independent FreeType found first via PKG_CONFIG_PATH (see the CI workflow).
+option(BK_PORTABLE_LINUX "Linux: link C++ runtime statically, no fontconfig" OFF)
+if(BK_PORTABLE_LINUX AND UNIX AND NOT APPLE)
+    target_compile_definitions(OutSIDer PUBLIC JUCE_USE_FONTCONFIG=0)
+    foreach(t OutSIDer_VST3 OutSIDer_CLAP OutSIDer_Standalone)
+        if(TARGET ${t})
+            target_link_options(${t} PRIVATE -static-libstdc++ -static-libgcc -Wl,--as-needed)
+        endif()
+    endforeach()
+    message(STATUS "Portable Linux build")
+endif()
