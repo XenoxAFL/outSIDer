@@ -11,6 +11,8 @@
 #include "PluginProcessor.h"
 #include "SidImport.h"
 
+#include <set>
+
 class SidBrowser final : public juce::Component, private juce::Timer
 {
 public:
@@ -54,8 +56,9 @@ private:
 
     juce::Rectangle<int> card() const;
     juce::String analyse();
-    void select (int index, bool jump);
+    void select (int index, bool jump, const juce::ModifierKeys& mods = {});
     void importSelected();
+    void importToSlots();
     void togglePlay();
     void updateButtons();
     void timerCallback() override;
@@ -67,6 +70,7 @@ private:
     std::vector<bk::DetectedInstrument> sounds;
     juce::String fileName, errorText;
     int subtune = 1, selected = -1, voice = 0, slot = 0;
+    std::set<int> marked;                       // Cmd/Ctrl- or Shift-click: several sounds for the slots
     bool toSlot = false;
 
     juce::Viewport viewport;

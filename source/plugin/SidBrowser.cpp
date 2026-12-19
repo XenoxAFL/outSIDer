@@ -108,6 +108,7 @@ String SidBrowser::analyse()
 {
     proc.sidPreview.setSong (nullptr, true);
     sounds.clear();
+    marked.clear();
     selected = -1;
 
     auto l = std::make_shared<bk::SidLog> (bk::runSidTune (tune, subtune, kAnalyseSeconds));
@@ -224,7 +225,9 @@ void SidBrowser::paint (Graphics& g)
     {
         String info = String ((int) sounds.size()) + " sounds found";
         if (log && log->speedFactor > 1) info << U (" \xc2\xb7 player ") << log->speedFactor << "x";
-        info << U (" \xc2\xb7 click: hear it in the song \xc2\xb7 double-click: import");
+        info << U (" \xc2\xb7 click: hear it in the song \xc2\xb7 double-click: import \xc2\xb7 ")
+             << (SystemStats::getOperatingSystemType() & SystemStats::MacOSX ? "Cmd" : "Ctrl")
+             << U ("-click: several sounds into free slots");
         g.drawText (info, x, hy, w, 20, Justification::centredLeft, false);
     }
     g.setFont (fonts::get (10.0f, fonts::Weight::Bold, 0.14f));
@@ -254,8 +257,8 @@ bool SidBrowser::keyPressed (const KeyPress& k)
 {
     if (k == KeyPress::escapeKey) { close(); return true; }
     if (k == KeyPress::spaceKey)  { togglePlay(); return true; }
-    if (k == KeyPress::upKey)     { select (selected - 1, true); return true; }
-    if (k == KeyPress::downKey)   { select (selected + 1, true); return true; }
+    if (k == KeyPress::upKey)     { select (selected - 1, true, k.getModifiers().withoutFlags (ModifierKeys::commandModifier)); return true; }
+    if (k == KeyPress::downKey)   { select (selected + 1, true, k.getModifiers().withoutFlags (ModifierKeys::commandModifier)); return true; }
     if (k == KeyPress::returnKey) { importSelected(); return true; }
     if (k.getTextCharacter() >= '1' && k.getTextCharacter() <= '3')
     {
@@ -266,9 +269,23 @@ bool SidBrowser::keyPressed (const KeyPress& k)
     return false;
 }
 
-void SidBrowser::select (int index, bool jump)
+void SidBrowser::select (int index, bool jump, const ModifierKeys& mods)
 {
     if (! isPositiveAndBelow (index, (int) sounds.size())) return;
+    if (mods.isCommandDown())
+    {
+        // add / remove one sound (the one that was selected joins the marks)
+        if (marked.empty() && selected >= 0) marked.insert (selected);
+        if (marked.count (index) != 0 && marked.size() > 1) marked.erase (index);
+        else marked.insert (index);
+    }
+    else if (mods.isShiftDown() && selected >= 0)
+    {
+        for (int i = jmin (selected, index); i <= jmax (selected, index); ++i) marked.insert (i);
+    }
+    else
+        marked.clear();
+    if (marked.size() == 1) marked.clear();
     selected = index;
     const auto r = Rectangle<int> (0, index * rowH, rows.getWidth(), rowH);
     auto vis = viewport.getViewArea();
@@ -297,6 +314,7 @@ void SidBrowser::togglePlay()
 
 void SidBrowser::importSelected()
 {
+    if (marked.size() > 1) { importToSlots(); return; }
     if (! isPositiveAndBelow (selected, (int) sounds.size())) return;
     const auto& s = sounds[(size_t) selected];
     auto imp = s.data;
@@ -314,6 +332,41 @@ void SidBrowser::importSelected()
     if (onImported) onImported (voice, info);
 }
 
+void SidBrowser::importToSlots()
+{
+    // the marked sounds go into the next free program change slots, from the selected one on;
+    // used slots are skipped, never overwritten
+    const String songName = tune.name.empty() ? fileName : String::fromUTF8 (tune.name.c_str());
+    int next = slot, first = -1, last = -1, done = 0;
+    String info;
+    for (int index : marked)
+    {
+        while (next < OutsiderProcessor::kNumSlots && proc.isSlotUsed (next)) ++next;
+        if (next >= OutsiderProcessor::kNumSlots) break;
+        auto imp = sounds[(size_t) index].data;
+        imp.name = (songName + " " + String::fromUTF8 (imp.name.c_str())).toStdString();
+        proc.applyImported (voice, imp, fileName, info, log ? log->tickMul() : 1);
+        proc.storeSlot (next, proc.lastImportedName);
+        if (first < 0) first = next;
+        last = next;
+        ++done;
+    }
+    if (done == 0)
+    {
+        AlertWindow::showMessageBoxAsync (MessageBoxIconType::InfoIcon, "Import from .sid",
+                                          "There is no free program change slot from slot " + String (slot + 1) + " on.");
+        return;
+    }
+    proc.loadSlot (first);
+    info = "Imported " + String (done) + " sounds into slots " + String (first + 1) + U ("\xe2\x80\x93") + String (last + 1);
+    if (done < (int) marked.size())
+        info << U (" \xc2\xb7 ") << ((int) marked.size() - done) << " did not fit (no free slot)";
+    marked.clear();
+    updateButtons();
+    rows.repaint();
+    if (onImported) onImported (voice, info);
+}
+
 void SidBrowser::updateButtons()
 {
     const bool has = log != nullptr;
@@ -321,6 +374,10 @@ void SidBrowser::updateButtons()
     playButton.setButtonText (proc.sidPreview.isPlaying() ? "Stop" : "Play");
     playButton.setToggleState (proc.sidPreview.isPlaying(), dontSendNotification);
     importButton.setEnabled (isPositiveAndBelow (selected, (int) sounds.size()));
+    if (marked.size() > 1)
+        importButton.setButtonText ("Import " + String ((int) marked.size()) + " to slots");
+    else
+        importButton.setButtonText (toSlot ? "Import to slot " + String (slot + 1) : String ("Import"));
     prevSong.setEnabled (subtune > 1);
     nextSong.setEnabled (subtune < tune.songs);
 }
@@ -377,7 +434,7 @@ void SidBrowser::Rows::paint (Graphics& g)
         const auto r = Rectangle<int> (0, i * rowH, getWidth(), rowH);
         if (! r.intersects (clip)) continue;
         const auto& s = owner.sounds[(size_t) i];
-        const bool sel = i == owner.selected;
+        const bool sel = i == owner.selected || owner.marked.count (i) != 0;
         if (sel || i == hover)
         {
             g.setColour (sel ? pillOn : pill);
@@ -420,11 +477,12 @@ void SidBrowser::Rows::mouseExit (const MouseEvent&)
 
 void SidBrowser::Rows::mouseDown (const MouseEvent& e)
 {
-    owner.select (e.y / rowH, true);
+    owner.select (e.y / rowH, true, e.mods);
 }
 
 void SidBrowser::Rows::mouseDoubleClick (const MouseEvent& e)
 {
+    if (e.mods.isCommandDown() || e.mods.isShiftDown()) return;   // fast marking, no import
     owner.select (e.y / rowH, false);
     owner.importSelected();
 }
