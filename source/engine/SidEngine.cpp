@@ -400,12 +400,13 @@ void SidEngine::startVoice (int v)
         globalTicks = 0;
     }
 
+    vc.looped = false;
     applyStep (v);
     tickVoice (v, true);
     vc.nextTick = now + cyclesPerTick;
 }
 
-void SidEngine::applyStep (int v)
+void SidEngine::applyStep (int v, bool entered)
 {
     auto& vc = voices[(size_t) v];
     const Sequence* seq = seqFor (v);
@@ -415,8 +416,13 @@ void SidEngine::applyStep (int v)
     vc.stepIndex = clampv (vc.stepIndex, 0, len - 1);
     vc.step = seq->get (vc.stepIndex);
 
-    // pulse table: set the pulse width; the PW modulation carries on from there
-    if (const int pw = seq->getPw (vc.stepIndex); pw >= 0)
+    if (! entered) return;
+
+    // pulse table: set the pulse width; the PW modulation carries on from there. With the
+    // PW modulation switched on, the table only shapes the first pass: when the sequence
+    // loops, the modulation takes over instead of being pulled back every time.
+    const bool pwmOn = instFor (v).pwMode != PulseMode::Static;
+    if (const int pw = seq->getPw (vc.stepIndex); pw >= 0 && ! (pwmOn && vc.looped))
         vc.pw = pw;
 
     // filter table: set the cutoff of the (shared) SID filter
@@ -451,10 +457,16 @@ void SidEngine::tickVoice (int v, bool first)
                 const int loop = seq->loop.load (std::memory_order_relaxed);
                 int next = vc.stepIndex + 1;
                 if (next >= len)
+                {
                     next = (loop >= 0 && loop < len) ? loop : len - 1;
+                    if (loop >= 0 && loop < len) vc.looped = true;
+                }
+                const bool entered = next != vc.stepIndex;     // a held step does not set its table values again
                 vc.stepIndex = next;
+                applyStep (v, entered);
             }
-            applyStep (v);
+            else
+                applyStep (v, false);
         }
 
         // --- glide ---

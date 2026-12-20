@@ -3,6 +3,10 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### New in 0.10.3
+
+- **Fix: pulse width modulation with the waveform sequencer.** A step with a value in the PULSE table set the pulse width again on every tick while it was held (a one-step loop, or the last step without loop) and on every pass of a loop, so the PW modulation (Ping-Pong, Rising) seemed switched off. A held step no longer sets its table values again, and with PW modulation switched on the pulse table only shapes the first pass; after that the modulation runs freely. With PW modulation on Static, pulse tables work as before (set on every pass, like in a tracker).
+
 ### New in 0.10.2
 
 - **Ring modulation and sync from .sid songs:** a sound that uses ring modulation or sync needs the voice before it running (voice 1 is modulated by voice 3, voice 2 by 1, voice 3 by 2). The .sid import now measures the usual distance of that voice to the played note in the song and sets it up silently (no waveform, oscillator running, transposed to that distance). The hint line says which voice was used. In the song the modulating voice may play its own melody; outSIDer keeps the most common distance.

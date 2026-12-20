@@ -63,6 +63,7 @@ private:
         double  glideRate   = 0.0;      // semitones per tick
         int     stepIndex   = 0;
         int     stepTimer   = 0;
+        bool    looped      = false;    // the sequence has jumped back to its loop start since the note began
         Step    step;
         int     pw          = 2048;
         int     pwDir       = 1;
@@ -87,7 +88,7 @@ private:
     void releaseVoice (int v);
     void startVoice   (int v);            // the actual start after hard restart
     void tickVoice    (int v, bool first);
-    void applyStep    (int v);
+    void applyStep    (int v, bool entered = true);
     void writeVoice   (int v);
     void tickGlobal();
     void writeFilter();
