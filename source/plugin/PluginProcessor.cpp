@@ -841,6 +841,15 @@ void OutsiderProcessor::storeSlot (int slot, const String& name)
     ++slotListGeneration;
 }
 
+void OutsiderProcessor::renameSlot (int slot, const String& name)
+{
+    if (! isSlotUsed (slot) || name.trim().isEmpty()) return;
+    const bool shown = slotSoundName == slotNames[(size_t) slot] && activeSlot == slot;
+    slotNames[(size_t) slot] = name.trim();
+    if (shown) { slotSoundName = slotNames[(size_t) slot]; ++presetListGeneration; }
+    ++slotListGeneration;
+}
+
 void OutsiderProcessor::clearSlot (int slot)
 {
     if (! isPositiveAndBelow (slot, kNumSlots)) return;

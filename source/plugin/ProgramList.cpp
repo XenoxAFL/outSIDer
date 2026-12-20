@@ -36,6 +36,21 @@ void ListIconButton::paintButton (Graphics& g, bool over, bool down)
 
 ProgramList::ProgramList (OutsiderProcessor& p) : proc (p)
 {
+    nameEditor.setMultiLine (false);
+    nameEditor.setJustification (Justification::centredLeft);
+    nameEditor.setIndents (10, 0);
+    nameEditor.setColour (TextEditor::backgroundColourId, Colour (0xff1a1a1a));
+    nameEditor.setColour (TextEditor::textColourId, colours::text);
+    nameEditor.setColour (TextEditor::highlightColourId, colours::accent.withAlpha (0.35f));
+    nameEditor.setColour (TextEditor::outlineColourId, colours::accent.withAlpha (0.6f));
+    nameEditor.setColour (TextEditor::focusedOutlineColourId, colours::accent);
+    nameEditor.setColour (CaretComponent::caretColourId, colours::accent);
+    nameEditor.onReturnKey = [this] { endRename (true); };
+    nameEditor.onEscapeKey = [this] { endRename (false); };
+    nameEditor.onFocusLost = [this] { endRename (true); };
+    nameEditor.setInputRestrictions (40);
+    addChildComponent (nameEditor);
+
     setWantsKeyboardFocus (true);
 
     viewport.setViewedComponent (&rows, false);
@@ -86,6 +101,7 @@ void ProgramList::open()
 
 void ProgramList::close()
 {
+    endRename (true);
     stopTimer();
     setVisible (false);
 }
@@ -127,7 +143,7 @@ void ProgramList::paint (Graphics& g)
 
     g.setColour (faint.brighter (0.2f));
     g.setFont (fonts::get (11.0f, fonts::Weight::Medium, 0.02f));
-    g.drawText (U ("Click to select \xc2\xb7 double-click: load (empty slot: store)"),
+    g.drawText (U ("Click to select \xc2\xb7 double-click: load (empty slot: store) \xc2\xb7 right-click: rename"),
                 (int) c.getX() + 30, (int) c.getY() + 84, (int) c.getWidth() - 60, 20, Justification::centredLeft, false);
 
     // MIDI program change on/off, left of the switch
@@ -141,6 +157,32 @@ void ProgramList::paint (Graphics& g)
 void ProgramList::mouseDown (const MouseEvent& e)
 {
     if (! card().contains (e.getPosition())) close();
+}
+
+void ProgramList::startRename (int slot)
+{
+    if (! proc.isSlotUsed (slot)) return;
+    renaming = slot;
+    auto r = rows.cell (slot) + rows.getPosition() + viewport.getPosition() - viewport.getViewPosition();
+    r = r.reduced (0, 3).withTrimmedLeft (46).withTrimmedRight (30);
+    nameEditor.setFont (fonts::get (12.5f, fonts::Weight::SemiBold, 0.02f));
+    nameEditor.setText (proc.slotName (slot), false);
+    nameEditor.setBounds (r);
+    nameEditor.setVisible (true);
+    nameEditor.toFront (true);          // above the list
+    nameEditor.grabKeyboardFocus();
+    nameEditor.selectAll();
+}
+
+void ProgramList::endRename (bool keep)
+{
+    if (renaming < 0) return;
+    const int slot = renaming;
+    renaming = -1;
+    if (keep) proc.renameSlot (slot, nameEditor.getText());
+    nameEditor.setVisible (false);
+    rows.repaint();
+    grabKeyboardFocus();
 }
 
 bool ProgramList::keyPressed (const KeyPress& k)
@@ -275,13 +317,16 @@ void ProgramList::Rows::mouseExit (const MouseEvent&)
 void ProgramList::Rows::mouseDown (const MouseEvent& e)
 {
     const int s = slotAt (e.getPosition());
-    if (s >= 0) owner.select (s);
+    if (s < 0) return;
+    owner.select (s);
+    if (e.mods.isPopupMenu() && owner.proc.isSlotUsed (s))
+        owner.startRename (s);              // right-click: rename in place
 }
 
 void ProgramList::Rows::mouseDoubleClick (const MouseEvent& e)
 {
     const int s = slotAt (e.getPosition());
-    if (s < 0) return;
+    if (s < 0 || e.mods.isPopupMenu()) return;
     owner.select (s);
     if (owner.proc.isSlotUsed (s)) owner.load(); else owner.store();
 }

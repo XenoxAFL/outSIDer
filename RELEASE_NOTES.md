@@ -5,6 +5,7 @@ Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequen
 
 ### Coming in 1.0
 
+- **Rename program change slots:** right-click a slot in the program change list, type the new name, Return (Esc cancels).
 - The frame around the selected voice's sequencer is quieter, and the browser, save, program and .sid windows now cover it.
 
 ### New in 0.10.4

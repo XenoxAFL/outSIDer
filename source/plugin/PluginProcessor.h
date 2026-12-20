@@ -97,6 +97,7 @@ public:
     static constexpr int kNumSlots = 32;
     bool  isSlotUsed (int slot) const;
     juce::String slotName (int slot) const;
+    void renameSlot (int slot, const juce::String& name);
     void  storeSlot (int slot, const juce::String& name);  // current sound -> slot
     void  clearSlot (int slot);
     bool  loadSlot (int slot);                              // slot -> editor, like loading a preset

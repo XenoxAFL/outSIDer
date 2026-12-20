@@ -57,6 +57,8 @@ private:
     void store();
     void load();
     void clear();
+    void startRename (int slot);
+    void endRename (bool keep);
     void updateButtons();
     void timerCallback() override;
 
@@ -65,6 +67,8 @@ private:
     Rows rows { *this };
     juce::TextButton storeButton, loadButton { "Load" }, clearButton { "Clear" }, importButton, closeButton { "Close" };
     juce::ToggleButton pcSwitch;
+    juce::TextEditor nameEditor;                 // rename a slot in place
+    int renaming = -1;
     int selected = 0;
     int seenGen = -1;
 };
