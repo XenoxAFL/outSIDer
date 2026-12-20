@@ -3,6 +3,10 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
+### Coming in 1.0
+
+- **The selected voice is easy to see:** the voice panel says "VOICE 1/2/3" in orange, its sequencer has a frame, and the other two sequencers are slightly dimmed – they stay fully usable and light up as soon as the mouse is over them.
+
 ### New in 0.10.3
 
 - **Fix: pulse width modulation with the waveform sequencer.** A step with a value in the PULSE table set the pulse width again on every tick while it was held (a one-step loop, or the last step without loop) and on every pass of a loop, so the PW modulation (Ping-Pong, Rising) seemed switched off. A held step no longer sets its table values again, and with PW modulation switched on the pulse table only shapes the first pass; after that the modulation runs freely. With PW modulation on Static, pulse tables work as before (set on every pass, like in a tracker).

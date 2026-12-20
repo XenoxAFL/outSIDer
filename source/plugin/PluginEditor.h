@@ -27,6 +27,10 @@ public:
 private:
     void timerCallback() override;
     void mouseDown (const juce::MouseEvent&) override;   // every click starts a new undo step
+    void mouseMove (const juce::MouseEvent&) override;   // a dimmed sequencer lights up under the mouse
+    void mouseExit (const juce::MouseEvent&) override;
+    void paintOverChildren (juce::Graphics&) override;   // frame around the selected voice's sequencer
+    void updateSequencerFocus (juce::Point<int> mouse = { -1, -1 });
     bool keyPressed (const juce::KeyPress&) override;    // Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z, Ctrl+Y
     void showKnobMenu (Knob&);                            // right-click on a knob: MIDI learn
     int seenMidiMap = -1;

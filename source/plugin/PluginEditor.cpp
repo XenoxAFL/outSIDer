@@ -107,6 +107,9 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     pitchCap.setText ("Pitch");  pitchCap.just = Justification::centredLeft;
     pulseCap.setText ("Pulse Width");   pulseCap.just = Justification::centredLeft;
     vibCap.setText ("Vibrato");        vibCap.just = Justification::centredLeft;
+    voiceCap.font = fonts::get (15.5f, fonts::Weight::Bold, 0.16f);
+    voiceCap.fontSet = true;
+    voiceCap.colour = colours::accent;
     for (auto* c : std::initializer_list<Component*> { &voiceCap, &voiceSel, &linkSwitch, &filterSwitch, &envCap, &pitchCap, &pulseCap, &vibCap,
                                                        &atk, &dec, &sus, &rel, &transpose, &detune, &glide,
                                                        &pwStart, &pwSpeed, &pwMin, &pwMax, &vibDepth, &vibSpeed, &vibDelay })
@@ -207,12 +210,45 @@ void MainView::selectVoice (int v)
     voiceSel.setSelected (v);
     for (int i = 0; i < 3; ++i) sequencers[i]->setSelected (i == v);
     bindVoiceControls();
+    updateSequencerFocus();
+    repaint();
+}
+
+// The selected voice's sequencer gets a frame, the other two are dimmed a little (they
+// stay fully usable) and light up while the mouse is over them.
+void MainView::updateSequencerFocus (Point<int> mouse)
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& sq = *sequencers[i];
+        const bool hot = i == selectedVoice || sq.getBounds().contains (mouse);
+        sq.setAlpha (hot ? 1.0f : 0.72f);
+    }
+}
+
+void MainView::mouseMove (const MouseEvent& e)
+{
+    updateSequencerFocus (e.getEventRelativeTo (this).getPosition());
+}
+
+void MainView::mouseExit (const MouseEvent& e)
+{
+    const auto p = e.getEventRelativeTo (this).getPosition();
+    updateSequencerFocus (getLocalBounds().contains (p) ? p : Point<int> (-1, -1));
+}
+
+void MainView::paintOverChildren (Graphics& g)
+{
+    if (sequencers[selectedVoice] == nullptr || ! sequencers[selectedVoice]->isVisible()) return;
+    const auto r = sequencers[selectedVoice]->getBounds().toFloat().expanded (9.0f, 6.0f);
+    g.setColour (colours::accent.withAlpha (0.75f));
+    g.drawRoundedRectangle (r, 10.0f, 1.5f);
 }
 
 void MainView::bindVoiceControls()
 {
     const int v = editVoice();
-    voiceCap.setText (v == selectedVoice ? String ("Voice") : U ("Voice → like 1"));
+    voiceCap.setText ("Voice " + String (v + 1));     // the voice the knobs belong to
     if (v == boundVoice) return;
     boundVoice = v;
 
@@ -416,10 +452,10 @@ void MainView::resized()
     const int py = 194, ph = 298;
     voicePanel.setBounds (24, py, 580, ph);
     const int vx = voicePanel.getX();
-    voiceCap.setBounds (vx + 22, py + 16, 56, 30);
-    voiceSel.setBounds (vx + 84, py + 14, 120, 32);
-    linkSwitch.setBounds (vx + 222, py + 16, 180, 28);
-    filterSwitch.setBounds (vx + 410, py + 16, 160, 28);
+    voiceCap.setBounds (vx + 22, py + 16, 88, 30);
+    voiceSel.setBounds (vx + 110, py + 14, 108, 32);
+    linkSwitch.setBounds (vx + 230, py + 16, 172, 28);
+    filterSwitch.setBounds (vx + 408, py + 16, 168, 28);
 
     static constexpr int kw = 70, ks = 72;
     auto knobRow = [] (std::initializer_list<Knob*> knobs, int x, int y)

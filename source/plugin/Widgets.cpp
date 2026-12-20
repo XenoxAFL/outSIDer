@@ -180,7 +180,7 @@ void Scope::paint (Graphics& g)
 void Caption::paint (Graphics& g)
 {
     const auto t = fonts::upper (text);
-    auto f = fonts::caption();
+    auto f = fontSet ? font : fonts::caption();
     const float w = GlyphArrangement::getStringWidth (f, t);
     if (w > (float) getWidth() && w > 0.0f)
         f = fonts::get (jmax (7.5f, f.getHeight() * (float) getWidth() / w), fonts::Weight::SemiBold, 0.10f);

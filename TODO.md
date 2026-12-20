@@ -19,7 +19,10 @@ Maschine+: outSIDer 0.9.0 loads and plays (2026-12-19). Open: PANEL page and CPU
 
 Done in 0.10.0: undo/redo, MIDI learn, import of sounds from .sid songs with player.
 
-## Plan for 1.0 (free and open source: no code signing, no installer)
+## Plan for 1.0
+
+- ~~Show the selected voice clearly~~ (done): "VOICE n" in the voice panel, a frame around its sequencer, the other sequencers slightly dimmed (they light up under the mouse).
+- Frank's own "Init" preset becomes the fixed start sound (top of the browser, not one of the 64). (free and open source: no code signing, no installer)
 
 - **Factory library: 64 presets** by Particular-Sound (Frank is working on them). Frank's `.outsider` files become the factory bank (embedded in the plug-in, categories as saved).
 - ~~Instrument import from .sid songs with a small player~~ (done in 0.10.0).

@@ -44,6 +44,8 @@ struct Caption final : public juce::Component
     juce::String text;
     juce::Justification just;
     juce::Colour colour = colours::dim;
+    juce::Font font = {};          // used when set (fontSet), else the caption font
+    bool fontSet = false;
 };
 
 // Rotary slider with its own drag handling: vertical or horizontal movement,
