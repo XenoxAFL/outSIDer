@@ -3,7 +3,7 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
-### Coming in 1.0
+### New in 0.10.4
 
 - **The selected voice is easy to see:** the voice panel says "VOICE 1/2/3" in orange, its sequencer has a frame, and the other two sequencers are slightly dimmed – they stay fully usable and light up as soon as the mouse is over them.
 
