@@ -29,7 +29,6 @@ private:
     void mouseDown (const juce::MouseEvent&) override;   // every click starts a new undo step
     void mouseMove (const juce::MouseEvent&) override;   // a dimmed sequencer lights up under the mouse
     void mouseExit (const juce::MouseEvent&) override;
-    void paintOverChildren (juce::Graphics&) override;   // frame around the selected voice's sequencer
     void updateSequencerFocus (juce::Point<int> mouse = { -1, -1 });
     bool keyPressed (const juce::KeyPress&) override;    // Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z, Ctrl+Y
     void showKnobMenu (Knob&);                            // right-click on a knob: MIDI learn
@@ -115,6 +114,17 @@ public:
     // sequencer
     PanelBox seqPanel;
     std::unique_ptr<VoiceSequencer> sequencers[3];
+    // frame around the selected voice's sequencer: its own layer right above the sequencers,
+    // so the browser, save and program windows cover it
+    struct FocusFrame final : public juce::Component
+    {
+        FocusFrame() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (colours::accent.withAlpha (0.3f));     // a quiet hint, the dimming does the rest
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 10.0f, 1.0f);
+        }
+    } focusFrame;
     juce::Label hint;
     juce::ToggleButton hexSwitch;
 

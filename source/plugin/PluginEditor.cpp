@@ -164,6 +164,7 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     hint.setFont (fonts::get (11.5f, fonts::Weight::Medium, 0.03f));
     hint.setColour (Label::textColourId, colours::dim);
     hint.setJustificationType (Justification::centredLeft);
+    addAndMakeVisible (focusFrame);
     addAndMakeVisible (hint);
 
     hexSwitch.setButtonText ("Hex view");
@@ -224,6 +225,8 @@ void MainView::updateSequencerFocus (Point<int> mouse)
         const bool hot = i == selectedVoice || sq.getBounds().contains (mouse);
         sq.setAlpha (hot ? 1.0f : 0.72f);
     }
+    if (sequencers[selectedVoice] != nullptr)
+        focusFrame.setBounds (sequencers[selectedVoice]->getBounds().expanded (10, 7));
 }
 
 void MainView::mouseMove (const MouseEvent& e)
@@ -237,13 +240,6 @@ void MainView::mouseExit (const MouseEvent& e)
     updateSequencerFocus (getLocalBounds().contains (p) ? p : Point<int> (-1, -1));
 }
 
-void MainView::paintOverChildren (Graphics& g)
-{
-    if (sequencers[selectedVoice] == nullptr || ! sequencers[selectedVoice]->isVisible()) return;
-    const auto r = sequencers[selectedVoice]->getBounds().toFloat().expanded (9.0f, 6.0f);
-    g.setColour (colours::accent.withAlpha (0.75f));
-    g.drawRoundedRectangle (r, 10.0f, 1.5f);
-}
 
 void MainView::bindVoiceControls()
 {
@@ -504,6 +500,7 @@ void MainView::resized()
     const int w = (inner.getWidth() - 2 * gap) / 3;
     for (int v = 0; v < 3; ++v)
         sequencers[v]->setBounds (inner.getX() + v * (w + gap), inner.getY(), w, inner.getHeight());
+    updateSequencerFocus();
 
     credits.setBounds (getLocalBounds());
     saveOverlay.setBounds (getLocalBounds());
