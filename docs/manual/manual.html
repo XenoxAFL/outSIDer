@@ -67,7 +67,7 @@ td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
   <div class="bottom">
     <div class="cover-title">SID Synthesizer for your DAW</div>
     <div class="sub">AU · VST3 · CLAP · Standalone &nbsp;·&nbsp; macOS · Windows · Linux · Maschine+<br>
-    Idea and concept by <b>Frank “Xenox” Neumann / Particular-Sound</b> &nbsp;·&nbsp; Version 0.10.2</div>
+    Idea and concept by <b>Frank “Xenox” Neumann / Particular-Sound</b> &nbsp;·&nbsp; Version 1.0</div>
   </div>
 </section>
 
@@ -179,7 +179,7 @@ td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
 
 <!-- ============================================================ 4 voice -->
 <h1 id="voice"><span class="num">4</span>The voice panel</h1>
-<p>The SID has three voices. The panel shows the sound of one of them: choose it with <b>1 / 2 / 3</b> or simply click into its sequence.</p>
+<p>The SID has three voices. The panel shows the sound of one of them: choose it with <b>1 / 2 / 3</b> or simply click into its sequence. The panel title shows which voice you are editing (“VOICE 2”); its sequencer gets a thin frame, and the other two sequencers are slightly dimmed – they stay fully usable and light up under the mouse.</p>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
 <tr><td>All like voice 1</td><td>Voices 2 and 3 use the sound and sequence of voice 1 – ideal for chords in Poly mode.</td></tr>
@@ -188,7 +188,7 @@ td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
 
 <h2>Envelope</h2>
 <p>Attack, Decay, Sustain and Release are the SID's own 16-step envelope. Sustain is a level (0–15), the others are times:</p>
-<table>
+<table style="font-size: 8.2pt">
 <tr><th>Step</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr>
 <tr><td>Attack</td><td>2 ms</td><td>8 ms</td><td>16 ms</td><td>24 ms</td><td>38 ms</td><td>56 ms</td><td>68 ms</td><td>80 ms</td></tr>
 <tr><td>Decay / Release</td><td>6 ms</td><td>24 ms</td><td>48 ms</td><td>72 ms</td><td>114 ms</td><td>168 ms</td><td>204 ms</td><td>240 ms</td></tr>
@@ -205,12 +205,7 @@ td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
 </table>
 
 <h2>Pulse width</h2>
-<p>Only for the pulse waveform. <b>Width</b> sets the starting pulse width (50 % = square wave). The modulation mode makes the pulse move, the classic PWM sound of the C64:</p>
-<table>
-<tr><td>Static</td><td>No modulation.</td></tr>
-<tr><td>Ping-Pong</td><td>Back and forth between <b>Min</b> and <b>Max</b> at <b>Speed</b>.</td></tr>
-<tr><td>Rising</td><td>Rises from Min to Max and starts again (sawtooth).</td></tr>
-</table>
+<p>Only for the pulse waveform. <b>Width</b> sets the starting pulse width (50 % = square wave). The modulation makes the pulse move, the classic PWM sound of the C64: <b>Static</b> = no modulation, <b>Ping-Pong</b> = back and forth between <b>Min</b> and <b>Max</b> at <b>Speed</b>, <b>Rising</b> = from Min to Max and again (sawtooth).</p>
 
 <h2>Vibrato</h2>
 <p><b>Depth</b> in cents, <b>Speed</b> in ticks per cycle and <b>Delay</b>: the number of ticks before the vibrato starts, so that long notes begin straight and then start to sing.</p>
@@ -277,7 +272,8 @@ td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
 
 <!-- ============================================================ 7 presets -->
 <h1 id="presets"><span class="num">7</span>Presets</h1>
-<figure><img src="shots/browser.jpg" alt=""></figure>
+<figure><img src="shots/browser.jpg" alt="" style="width: 86%; margin: 0 auto"></figure>
+<p>outSIDer comes with <b>64 factory presets</b>: 34 by Frank “Xenox” Neumann (the ones starting with “FN -”, including sound sets made from his and other 20CC musicians' tunes) and 30 classic C64 sounds, from Hubbard-style basses to sync leads, toms and arcade effects. The <b>Init</b> preset at the top is the start sound when the plug-in loads.</p>
 <p>Click the preset name to open the browser. Categories are on the left, <b>All / Factory / User</b> and the search field on top.</p>
 <ul>
 <li>A <b>click</b> loads a preset, a <b>double-click</b> loads it and closes the browser.</li>
@@ -287,12 +283,12 @@ td:first-child { font-weight: 650; white-space: nowrap; padding-right: 4mm; }
   <li>macOS: <code>~/Library/Audio/Presets/Particular-Sound/outSIDer/</code></li>
   <li>Windows: <code>%APPDATA%\Particular-Sound\outSIDer\Presets</code></li>
   </ul></li>
-<li>If program change slots are in use when you save, the preset also stores the whole slot list. Loading it brings the list back; presets without a list leave the current one alone.</li>
+<li>If program change slots are in use when you save, the preset also stores the whole slot list. Loading it brings the list back; presets without a list leave the current one alone. Some factory presets are <b>sound sets</b> that load a whole slot list this way (e.g. “FN - A Sign Of Life”, “FN - A-Man Sounds”).</li>
 </ul>
 
 <!-- ============================================================ 8 program change -->
 <h1 id="pc"><span class="num">8</span>Program change list</h1>
-<figure><img src="shots/programs.jpg" alt=""></figure>
+<figure><img src="shots/programs.jpg" alt="" style="width: 82%; margin: 0 auto"></figure>
 <p>The list button in the header opens 32 sound slots that belong to your project. <b>MIDI Program Change 1–32</b> then switches all voices to the sound in that slot on the next note – like an instrument change in a tracker. Bass and snare can alternate in one track, and a whole C64 song can be played by three outSIDer instances.</p>
 <ul>
 <li>Select a slot and press <b>Store current sound</b> (or double-click an empty slot) to put the sound you are editing there.</li>

@@ -110,7 +110,18 @@ public:
                 g.drawText ("USER", ut, Justification::centred, false);
             }
 
-            g.setFont (fonts::get (13.5f, cur ? fonts::Weight::Bold : fonts::Weight::SemiBold, 0.02f));
+            // long names get a smaller font first, so that e.g. "… Snare1" and "… Snare2" stay apart
+            const auto weight = cur ? fonts::Weight::Bold : fonts::Weight::SemiBold;
+            float size = 13.5f;
+            auto font = fonts::get (size, weight, 0.02f);
+            const float room = (float) inner.getWidth() - 4.0f;
+            const float w = GlyphArrangement::getStringWidth (font, e.name);
+            if (w > room)
+            {
+                size = jmax (10.0f, size * room / w);
+                font = fonts::get (size, weight, 0.0f);
+            }
+            g.setFont (font);
             g.setColour (cur ? accent : text);
             g.drawText (e.name, inner, Justification::centredLeft, true);
         }

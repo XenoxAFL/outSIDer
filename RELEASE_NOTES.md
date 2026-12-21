@@ -3,10 +3,16 @@ Idea and concept by Frank "Xenox" Neumann · built with Claude.
 
 Cycle-exact 6581 / 8580 emulation (reSIDfp) with a tracker-style waveform sequencer for all three voices, filter envelope, Poly / Mono / Arp modes and a preset browser with your own presets.
 
-### Coming in 1.0
+### New in 1.0
 
-- **Rename program change slots:** right-click a slot in the program change list, type the new name, Return (Esc cancels).
-- The frame around the selected voice's sequencer is quieter, and the browser, save, program and .sid windows now cover it.
+The first full release – thank you to everyone who tested along the way.
+
+- **64 factory presets:** 34 by Frank "Xenox" Neumann (starting with "FN -"), among them sound sets that load a whole program change list made from 20CC tunes and his own song "A Sign Of Life", plus 30 classic C64 sounds – 12 of them new: Wah Bass, Funk Pulse Bass, Triangle Sub Bass, Vibrato Lead, Arp 7th, Strings 8580, Ring Mod Gong, Open Hi-Hat, Explosion, Siren, Coin, Power Up. Frank's **Init** is the start sound.
+- **Manual (PDF)** in every download: installation (including Maschine+), every control, the sequencer, presets, program change list, .sid import, MIDI export and MIDI learn.
+- **The selected voice is easy to see:** "VOICE 1/2/3" in the voice panel, a thin frame around its sequencer, the other sequencers slightly dimmed (they light up under the mouse).
+- **Rename program change slots:** right-click a slot, type, Return (Esc cancels).
+- Long preset names in the browser get a smaller font instead of being cut off.
+- Fix: the browser, save, program and .sid windows now cover the voice frame.
 
 ### New in 0.10.4
 

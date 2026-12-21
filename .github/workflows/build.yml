@@ -45,6 +45,7 @@ jobs:
           Copy-Item "build/OutSIDer_artefacts/Release/CLAP/outSIDer.clap" $out
           Copy-Item "build/OutSIDer_artefacts/Release/Standalone/outSIDer.exe" $out
           Copy-Item "INSTALL-Windows.txt" $out
+          Copy-Item "docs/manual/outSIDer-Manual.pdf" $out
           Copy-Item "LICENSE" $out
 
       - uses: actions/upload-artifact@v4
@@ -71,7 +72,7 @@ jobs:
           cp -R build/OutSIDer_artefacts/Release/VST3/outSIDer.vst3 "$out/"
           cp -R build/OutSIDer_artefacts/Release/CLAP/outSIDer.clap "$out/"
           cp -R build/OutSIDer_artefacts/Release/Standalone/outSIDer.app "$out/"
-          cp INSTALL-macOS.txt LICENSE "$out/"
+          cp INSTALL-macOS.txt LICENSE docs/manual/outSIDer-Manual.pdf "$out/"
           ditto -c -k --keepParent "$out" outSIDer-macOS.zip
 
       - uses: actions/upload-artifact@v4
@@ -127,7 +128,7 @@ jobs:
           cp build/OutSIDer_artefacts/Release/CLAP/outSIDer.clap "$out/"
           cp build/OutSIDer_artefacts/Release/Standalone/outSIDer "$out/"
           strip --strip-unneeded "$out/outSIDer" "$out/outSIDer.clap" "$out"/outSIDer.vst3/Contents/x86_64-linux/outSIDer.so
-          cp INSTALL-Linux.txt LICENSE "$out/"
+          cp INSTALL-Linux.txt LICENSE docs/manual/outSIDer-Manual.pdf "$out/"
           tar -czf outSIDer-Linux.tar.gz "$out"
           ls -la "$out"
 
