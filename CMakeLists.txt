@@ -81,11 +81,15 @@ juce_add_plugin(OutSIDer
     VST3_CATEGORIES             Instrument Synth
     FORMATS                     AU VST3 Standalone)
 
+# factory presets made by Frank: every .outsider file in resources/presets is built in
+file(GLOB BK_FACTORY_PRESETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/resources/presets/*.outsider)
+
 juce_add_binary_data(OutSIDer_Resources SOURCES
     resources/Montserrat-Medium.ttf
     resources/Montserrat-SemiBold.ttf
     resources/Montserrat-Bold.ttf
-    resources/logo.png)
+    resources/logo.png
+    ${BK_FACTORY_PRESETS})
 
 target_sources(OutSIDer PRIVATE
     source/plugin/PluginProcessor.cpp

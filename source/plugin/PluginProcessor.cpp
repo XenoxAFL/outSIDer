@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "PluginProcessor.h"
+#include "BinaryData.h"
 #include "PluginEditor.h"
 #include "Importer.h"
 #include <map>
@@ -369,30 +370,91 @@ void OutsiderProcessor::loadPatch (const bk::Patch& p)
 // Programs = factory presets
 // ---------------------------------------------------------------------------
 
+const std::vector<OutsiderProcessor::FactoryEntry>& OutsiderProcessor::factoryList()
+{
+    static const std::vector<FactoryEntry> list = []
+    {
+        std::vector<FactoryEntry> embedded;
+        FactoryEntry init;
+        for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+        {
+            const String file (BinaryData::originalFilenames[i]);
+            if (! file.endsWithIgnoreCase (".outsider")) continue;
+            int size = 0;
+            const char* data = BinaryData::getNamedResource (BinaryData::namedResourceList[i], size);
+            if (data == nullptr || size <= 0) continue;
+            FactoryEntry e;
+            e.name = file.upToLastOccurrenceOf (".", false, false);
+            e.xml  = String::fromUTF8 (data, size);
+            if (auto xml = XmlDocument::parse (e.xml))
+                e.category = xml->getStringAttribute ("category", "Other");
+            else
+                continue;
+            if (e.name.equalsIgnoreCase ("Init")) { e.name = "Init"; init = e; }
+            else embedded.push_back (e);
+        }
+        std::sort (embedded.begin(), embedded.end(), [] (const FactoryEntry& a, const FactoryEntry& b)
+                   { return a.name.compareNatural (b.name) < 0; });
+
+        std::vector<FactoryEntry> out;
+        const auto& code = bk::factoryPresets();
+        if (init.xml.isNotEmpty()) out.push_back (init);
+        else out.push_back ({ "Init", "Other", 0, {} });
+        const auto& cats = bk::presetCategories();
+        auto known = [&] (const String& c) { for (auto& k : cats) if (c == String (k)) return true; return false; };
+        for (const auto& cat : cats)
+        {
+            for (int i = 0; i < (int) code.size(); ++i)
+                if (code[(size_t) i].category == cat && code[(size_t) i].name != "Init")
+                    out.push_back ({ String (code[(size_t) i].name), String (cat), i, {} });
+            for (const auto& e : embedded)
+                if (e.category == String (cat) || (cat == "Other" && ! known (e.category)))
+                    out.push_back (e);
+        }
+        return out;
+    }();
+    return list;
+}
+
+String OutsiderProcessor::factoryCategory (int index) const
+{
+    const auto& list = factoryList();
+    return isPositiveAndBelow (index, (int) list.size()) ? list[(size_t) index].category : String ("Other");
+}
+
 int OutsiderProcessor::getNumPrograms()
 {
-    return (int) bk::factoryPresets().size();
+    return (int) factoryList().size();
 }
 
 const String OutsiderProcessor::getProgramName (int index)
 {
-    const auto& list = bk::factoryPresets();
-    return isPositiveAndBelow (index, (int) list.size()) ? String (list[(size_t) index].name) : String();
+    const auto& list = factoryList();
+    return isPositiveAndBelow (index, (int) list.size()) ? list[(size_t) index].name : String();
 }
 
 void OutsiderProcessor::setCurrentProgram (int index)
 {
-    const auto& list = bk::factoryPresets();
+    const auto& list = factoryList();
     if (! isPositiveAndBelow (index, (int) list.size())) return;
+    const auto& e = list[(size_t) index];
 
+    if (e.code < 0)
+    {
+        if (auto xml = XmlDocument::parse (e.xml))
+            applyPresetXml (*xml);
+    }
+    else
+    {
+        const auto& pr = bk::factoryPresets()[(size_t) e.code];
+        loadPatch (pr.patch);
+        for (int v = 0; v < bk::kNumVoices; ++v)
+            bk::writeSequence (sequences[(size_t) v], pr.seq[(size_t) v]);
+        ++sequenceGeneration;
+    }
     currentProgram = index;
     currentUserPreset = {};
     slotSoundName = {};
-    const auto& pr = list[(size_t) index];
-    loadPatch (pr.patch);
-    for (int v = 0; v < bk::kNumVoices; ++v)
-        bk::writeSequence (sequences[(size_t) v], pr.seq[(size_t) v]);
-    ++sequenceGeneration;
     resetRequested = true;
 }
 
@@ -691,19 +753,15 @@ String OutsiderProcessor::currentCategory() const
 {
     if (currentUserPreset.isNotEmpty())
         return readPresetCategory (userPresetFile (currentUserPreset));
-    const auto& list = bk::factoryPresets();
-    return isPositiveAndBelow (currentProgram, (int) list.size()) ? String (list[(size_t) currentProgram].category) : String ("Other");
+    return factoryCategory (currentProgram);
 }
 
-bool OutsiderProcessor::loadUserPreset (const File& file)
+bool OutsiderProcessor::applyPresetXml (const XmlElement& xml)
 {
-    auto xml = XmlDocument::parse (file);
-    if (xml == nullptr) return false;
-
     // "Original SID noise" is a personal preference, not part of a sound
     auto* noiseParam = apvts.getParameter (ids::origNoise);
     const float keepNoise = noiseParam->getValue();
-    auto state = ValueTree::fromXml (*xml);
+    auto state = ValueTree::fromXml (xml);
     // a preset saved with an instrument bank brings it back; presets without one keep the current bank
     const auto slots = state.getChildWithName ("PROGRAMS");
     const bool pcOn = (bool) state.getProperty ("pcOn", programChangeOn.load());
@@ -716,6 +774,13 @@ bool OutsiderProcessor::loadUserPreset (const File& file)
         programChangeOn = pcOn;
     }
     noiseParam->setValueNotifyingHost (keepNoise);
+    return true;
+}
+
+bool OutsiderProcessor::loadUserPreset (const File& file)
+{
+    auto xml = XmlDocument::parse (file);
+    if (xml == nullptr || ! applyPresetXml (*xml)) return false;
     currentUserPreset = file.getFileNameWithoutExtension();
     slotSoundName = {};
     return true;

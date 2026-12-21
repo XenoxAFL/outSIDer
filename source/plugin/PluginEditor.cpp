@@ -276,9 +276,8 @@ void MainView::bindVoiceControls()
 void MainView::rebuildPresetList()
 {
     presetEntries.clear();
-    const auto& presets = bk::factoryPresets();
-    for (int i = 0; i < (int) presets.size(); ++i)
-        presetEntries.push_back ({ i + 1, U (presets[(size_t) i].name.c_str()), U (presets[(size_t) i].category.c_str()), false, {} });
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+        presetEntries.push_back ({ i + 1, proc.getProgramName (i), proc.factoryCategory (i), false, {} });
 
     userFiles = proc.getUserPresets();
     for (int i = 0; i < userFiles.size(); ++i)
@@ -319,7 +318,7 @@ void MainView::selectPresetId (int id)
 void MainView::stepPreset (int delta)
 {
     Array<int> order;
-    for (int i = 0; i < (int) bk::factoryPresets().size(); ++i) order.add (i + 1);
+    for (int i = 0; i < proc.getNumPrograms(); ++i) order.add (i + 1);
     for (int i = 0; i < userFiles.size(); ++i) order.add (userIdBase + 1 + i);
 
     int pos = order.indexOf (currentPresetId());

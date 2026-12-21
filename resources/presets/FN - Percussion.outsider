@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<OUTSIDER presetName="FN - Percussion" category="Drums">
+  <PARAM id="arpSpeed" value="2.0"/>
+  <PARAM id="bendRange" value="2.0"/>
+  <PARAM id="bp" value="0.0"/>
+  <PARAM id="chip" value="0.0"/>
+  <PARAM id="clock" value="0.0"/>
+  <PARAM id="cutoff" value="1344.0"/>
+  <PARAM id="fSweep" value="0.0"/>
+  <PARAM id="filterChar" value="0.5"/>
+  <PARAM id="gain" value="7.152557373046875e-7"/>
+  <PARAM id="hardRestart" value="2.0"/>
+  <PARAM id="hp" value="0.0"/>
+  <PARAM id="legato" value="0.0"/>
+  <PARAM id="link" value="0.0"/>
+  <PARAM id="lp" value="1.0"/>
+  <PARAM id="mode" value="1.0"/>
+  <PARAM id="resonance" value="15.0"/>
+  <PARAM id="tickMul" value="0.0"/>
+  <PARAM id="v1_atk" value="0.0"/>
+  <PARAM id="v1_dec" value="0.0"/>
+  <PARAM id="v1_detune" value="0.0"/>
+  <PARAM id="v1_filter" value="0.0"/>
+  <PARAM id="v1_glide" value="0.0"/>
+  <PARAM id="v1_on" value="1.0"/>
+  <PARAM id="v1_pwMax" value="2048.0"/>
+  <PARAM id="v1_pwMin" value="0.0"/>
+  <PARAM id="v1_pwMode" value="2.0"/>
+  <PARAM id="v1_pwSpeed" value="32.0"/>
+  <PARAM id="v1_pwStart" value="2048.0"/>
+  <PARAM id="v1_rel" value="10.0"/>
+  <PARAM id="v1_seqSpeed" value="1.0"/>
+  <PARAM id="v1_sus" value="15.0"/>
+  <PARAM id="v1_transpose" value="0.0"/>
+  <PARAM id="v1_vibDelay" value="10.0"/>
+  <PARAM id="v1_vibDepth" value="0.0"/>
+  <PARAM id="v1_vibSpeed" value="8.0"/>
+  <PARAM id="v2_atk" value="0.0"/>
+  <PARAM id="v2_dec" value="9.0"/>
+  <PARAM id="v2_detune" value="0.0"/>
+  <PARAM id="v2_filter" value="0.0"/>
+  <PARAM id="v2_glide" value="0.0"/>
+  <PARAM id="v2_on" value="0.0"/>
+  <PARAM id="v2_pwMax" value="3584.0"/>
+  <PARAM id="v2_pwMin" value="512.0"/>
+  <PARAM id="v2_pwMode" value="0.0"/>
+  <PARAM id="v2_pwSpeed" value="32.0"/>
+  <PARAM id="v2_pwStart" value="2048.0"/>
+  <PARAM id="v2_rel" value="0.0"/>
+  <PARAM id="v2_seqSpeed" value="1.0"/>
+  <PARAM id="v2_sus" value="0.0"/>
+  <PARAM id="v2_transpose" value="0.0"/>
+  <PARAM id="v2_vibDelay" value="10.0"/>
+  <PARAM id="v2_vibDepth" value="0.0"/>
+  <PARAM id="v2_vibSpeed" value="8.0"/>
+  <PARAM id="v3_atk" value="0.0"/>
+  <PARAM id="v3_dec" value="9.0"/>
+  <PARAM id="v3_detune" value="0.0"/>
+  <PARAM id="v3_filter" value="0.0"/>
+  <PARAM id="v3_glide" value="0.0"/>
+  <PARAM id="v3_on" value="0.0"/>
+  <PARAM id="v3_pwMax" value="3584.0"/>
+  <PARAM id="v3_pwMin" value="512.0"/>
+  <PARAM id="v3_pwMode" value="0.0"/>
+  <PARAM id="v3_pwSpeed" value="32.0"/>
+  <PARAM id="v3_pwStart" value="2048.0"/>
+  <PARAM id="v3_rel" value="0.0"/>
+  <PARAM id="v3_seqSpeed" value="1.0"/>
+  <PARAM id="v3_sus" value="0.0"/>
+  <PARAM id="v3_transpose" value="0.0"/>
+  <PARAM id="v3_vibDelay" value="10.0"/>
+  <PARAM id="v3_vibDepth" value="0.0"/>
+  <PARAM id="v3_vibSpeed" value="8.0"/>
+  <PARAM id="volume" value="15.0"/>
+  <PARAM id="fEnvA" value="0.0"/>
+  <PARAM id="fEnvD" value="8.0"/>
+  <PARAM id="fEnvS" value="0.0"/>
+  <PARAM id="fEnvR" value="4.0"/>
+  <PARAM id="fEnvAmt" value="0.0"/>
+  <PARAM id="origNoise" value="0.0"/>
+  <SEQUENCES>
+    <SEQ voice="0" length="5" loop="3" steps="3c94,6698,3884,6988,3d81,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14"/>
+    <SEQ voice="1" length="1" loop="0" steps="14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14"/>
+    <SEQ voice="2" length="1" loop="0" steps="14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14"/>
+  </SEQUENCES>
+</OUTSIDER>

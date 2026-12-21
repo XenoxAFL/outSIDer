@@ -2,6 +2,7 @@
 #include "PluginProcessor.h"
 #include "Presets.h"
 #include "Importer.h"
+#include <map>
 using namespace juce;
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
@@ -82,6 +83,38 @@ static bool syncTest (OutsiderProcessor& p)
     std::printf ("sync: plain pulse with / without the silent master differs by %.5f (two runs without it: %.5f)\n",
                  std::sqrt (q / withMaster.size()), std::sqrt (base / again.size()));
     return std::sqrt (d / a.size()) > 0.02 && info.contains ("voice 3") && std::sqrt (q / withMaster.size()) < 0.02;
+}
+
+// every factory preset loads and makes a sound
+static bool bankTest (OutsiderProcessor& p)
+{
+    int silent = 0;
+    const int n = p.getNumPrograms();
+    std::map<juce::String, int> perCat;
+    for (int i = 0; i < n; ++i)
+    {
+        p.setCurrentProgram (i);
+        AudioBuffer<float> buf (2, 512);
+        double e = 0;
+        for (int b = 0; b < 40; ++b)
+        {
+            MidiBuffer mb; buf.clear();
+            if (b == 1)  mb.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 0);
+            if (b == 1)  mb.addEvent (MidiMessage::noteOn (1, 64, (uint8) 100), 0);
+            if (b == 30) { mb.addEvent (MidiMessage::noteOff (1, 60), 0); mb.addEvent (MidiMessage::noteOff (1, 64), 0); }
+            p.processBlock (buf, mb);
+            for (int k = 0; k < 512; ++k) e += buf.getSample (0, k) * buf.getSample (0, k);
+        }
+        for (int b = 0; b < 200; ++b) { MidiBuffer mb; buf.clear(); p.processBlock (buf, mb); }
+        const double rms = std::sqrt (e / (40 * 512));
+        ++perCat[p.factoryCategory (i)];
+        if (rms < 0.003) { ++silent; std::printf ("  SILENT: %s\n", p.getProgramName (i).toRawUTF8()); }
+    }
+    std::printf ("factory bank: %d presets,", n);
+    for (auto& [c, k] : perCat) std::printf (" %s %d", c.toRawUTF8(), k);
+    std::printf (", first: %s, silent: %d\n", p.getProgramName (0).toRawUTF8(), silent);
+    p.setCurrentProgram (0);
+    return n == 64 && silent == 0 && p.getProgramName (0) == "Init";
 }
 
 int main()
@@ -176,7 +209,7 @@ int main()
     std::unique_ptr<OutsiderProcessor> fresh (dynamic_cast<OutsiderProcessor*> (createPluginFilter()));
     fresh->setPlayConfigDetails (0, 2, 48000, 512);
     fresh->prepareToPlay (48000, 512);
-    const bool syncOk = syncTest (*fresh);
+    const bool syncOk = syncTest (*fresh) && bankTest (*fresh);
     fresh->releaseResources();
     std::puts (ok && syncOk ? "PCTEST OK" : "PCTEST FAILED");
     p->releaseResources(); q->releaseResources();

@@ -266,6 +266,135 @@ namespace
             list.push_back (p);
         }
 
+        // ---------------------------------------------------------------- 1.0 additions
+        {
+            auto p = base ("Wah Bass", "Bass", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 9, 10, 4);
+            i.transpose = -12;
+            i.filter = true;
+            auto& g = p.patch.global;
+            g.cutoff = 260; g.resonance = 12;
+            g.fEnvAttack = 0; g.fEnvDecay = 7; g.fEnvSustain = 0; g.fEnvRelease = 4; g.fEnvAmount = 1400;
+            p.seq[0] = { { S (W) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Funk Pulse Bass", "Bass", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 7, 6, 2);
+            i.transpose = -12;
+            i.pwStart = 800; i.pwMode = PulseMode::Rising; i.pwSpeed = 40; i.pwMin = 600; i.pwMax = 1800;
+            p.patch.global.hardRestart = HardRestart::Long;
+            p.seq[0] = { { S (W, 12), S (P), S (P) }, 2 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Triangle Sub Bass", "Bass", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 0, 15, 4);
+            i.transpose = -12;
+            p.seq[0] = { { S (T) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Vibrato Lead", "Lead", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 9, 11, 6);
+            i.pwStart = 1600; i.pwMode = PulseMode::PingPong; i.pwSpeed = 12; i.pwMin = 1200; i.pwMax = 2400;
+            i.vibDepth = 35; i.vibSpeed = 10; i.vibDelay = 18;
+            i.glide = 2;
+            p.patch.global.legato = true;
+            p.seq[0] = { { S (P) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Arp 7th 0-4-7-10", "Arp", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 9, 10, 5);
+            i.pwStart = 1200;
+            p.seq[0] = { { S (P, 0), S (P, 4), S (P, 7), S (P, 10) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Strings 8580", "Pad", PlayMode::Poly);
+            p.patch.global.linkVoices = true;
+            p.patch.global.is6581 = false;
+            for (auto& in : p.patch.inst) in.enabled = true;
+            auto& i = p.patch.inst[0];
+            i = adsr (9, 9, 12, 10);
+            i.pwStart = 1800; i.pwMode = PulseMode::PingPong; i.pwSpeed = 6; i.pwMin = 700; i.pwMax = 3300;
+            i.vibDepth = 8; i.vibSpeed = 16; i.vibDelay = 30;
+            i.filter = true;
+            p.patch.global.cutoff = 1300; p.patch.global.resonance = 4;
+            p.seq[0] = { { S (P) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Ring Mod Gong", "FX", PlayMode::Mono);
+            p.patch.inst[2].enabled = true;          // voice 3 runs silently as ring source
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 11, 0, 11);
+            i.transpose = -12;
+            p.patch.inst[2] = adsr (0, 0, 0, 0);
+            p.patch.inst[2].transpose = -5;
+            p.patch.inst[2].detune = 31;
+            p.seq[0] = { { Ring (0) }, 0 };
+            p.seq[2] = { { S (OFF, 0, true) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Open Hi-Hat", "Drums", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 9, 0, 9);
+            i.filter = true;
+            p.patch.global.lp = false; p.patch.global.hp = true;
+            p.patch.global.cutoff = 1500; p.patch.global.resonance = 2;
+            p.patch.global.hardRestart = HardRestart::TwoFrames;
+            p.seq[0] = { { A (N, 100) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Explosion", "FX", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 12, 0, 12);
+            i.filter = true;
+            i.seqSpeed = 3;
+            auto& g = p.patch.global;
+            g.cutoff = 150; g.resonance = 6;
+            g.fEnvAttack = 0; g.fEnvDecay = 11; g.fEnvSustain = 0; g.fEnvRelease = 11; g.fEnvAmount = 1700;
+            p.seq[0] = { { S (N, 0), S (N, -2), S (N, -4), S (N, -6), S (N, -8), S (N, -10), S (N, -12),
+                           S (N, -14), S (N, -16), S (N, -18), S (N, -20), S (N, -22) }, -1 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Siren", "FX", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (2, 0, 15, 6);
+            i.seqSpeed = 3;
+            p.seq[0] = { { S (T, 0), S (T, 1), S (T, 2), S (T, 3), S (T, 4), S (T, 5), S (T, 6), S (T, 7),
+                           S (T, 7), S (T, 6), S (T, 5), S (T, 4), S (T, 3), S (T, 2), S (T, 1), S (T, 0) }, 0 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Coin", "FX", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 9, 0, 9);
+            i.pwStart = 1024;
+            p.seq[0] = { { S (P, 0), S (P, 0), S (P, 0), S (P, 0), S (P, 5) }, -1 };
+            list.push_back (p);
+        }
+        {
+            auto p = base ("Power Up", "FX", PlayMode::Mono);
+            auto& i = p.patch.inst[0];
+            i = adsr (0, 10, 0, 8);
+            i.seqSpeed = 2;
+            i.pwStart = 1400;
+            p.seq[0] = { { S (P, 0), S (P, 4), S (P, 7), S (P, 12), S (P, 16), S (P, 19), S (P, 24),
+                           S (W, 28), S (W, 31), S (W, 36) }, -1 };
+            list.push_back (p);
+        }
+
         return list;
     }
 }

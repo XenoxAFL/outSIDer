@@ -69,6 +69,12 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 2.0; }
 
+    // factory bank: Frank's Init first, then by category the built-in classics and the
+    // embedded .outsider presets (resources/presets)
+    struct FactoryEntry { juce::String name, category; int code = -1; juce::String xml; };
+    static const std::vector<FactoryEntry>& factoryList();
+    juce::String factoryCategory (int index) const;
+
     int getNumPrograms() override;
     int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram (int index) override;
@@ -133,6 +139,7 @@ public:
     static juce::File userPresetFile (const juce::String& name);
     juce::Array<juce::File> getUserPresets() const;
     bool saveUserPreset (const juce::String& name, const juce::String& category);
+    bool applyPresetXml (const juce::XmlElement&);   // a preset file's content (keeps "Original noise")
     bool deleteUserPreset (const juce::File&);
     static juce::String readPresetCategory (const juce::File&);
     juce::String currentCategory() const;
