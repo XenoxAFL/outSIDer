@@ -3,6 +3,12 @@
 > **Design rule:** keep the GUI as calm and clear as it is today. New features reuse existing
 > controls, tabs or menus; no new panels, no crowded columns, nothing that floods the user.
 
+## Next release (1.0.1) – wait a few days for user feedback first
+
+- Panels in dark brushed metal (done on main, not released yet)
+- Collect and fix bugs reported by testers
+- Before tagging: new screenshots in the README (docs/screenshot.png) and in the manual (docs/manual/shots), version number in CMake and RELEASE_NOTES.md
+
 Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, typed values in units, sequencer scrollbar and calm touchpad scrolling, host tempo sync, pulse/filter tables, GoatTracker/SID-Wizard instrument import.
 
 Done in 0.7.0: version number next to the product name, program change list (MIDI Program Change switches all voices to a stored sound).
