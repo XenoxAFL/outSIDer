@@ -36,21 +36,45 @@ void drawProductName (Graphics& g, Rectangle<float> area, float height, Justific
 
 namespace
 {
-    // fine horizontal grain, drawn very faintly over the panels
-    const Image& grainTile()
+    // dark brushed metal (anodised aluminium): horizontal brush strokes, tiles seamlessly.
+    // Made at double resolution so it stays sharp on Retina displays.
+    const Image& brushedTile()
     {
         static Image tile = []
         {
-            Image img (Image::ARGB, 256, 256, true);
-            Random rnd (0x51D);
-            Graphics g (img);
-            for (int y = 0; y < 256; ++y)
+            constexpr int W = 1024, H = 512, blurR = 48;
+            Image img (Image::ARGB, W, H, true);
+            Random rnd (0xB125);
+            std::vector<float> noise ((size_t) W), streak ((size_t) W);
+
+            Image::BitmapData bd (img, Image::BitmapData::writeOnly);
+            float rowDrift = 0.0f;
+            for (int y = 0; y < H; ++y)
             {
-                const float a = rnd.nextFloat() * 0.5f;
-                g.setColour (Colours::white.withAlpha (a * 0.022f));
-                const int x0 = rnd.nextInt (256), len = 30 + rnd.nextInt (120);
-                g.fillRect ((float) x0, (float) y, (float) len, 1.0f);
-                g.fillRect ((float) x0 - 256.0f, (float) y, (float) len, 1.0f);
+                // brightness drifts slowly from row to row, plus a few stronger scratches
+                rowDrift = rowDrift * 0.85f + (rnd.nextFloat() * 2.0f - 1.0f) * 0.15f;
+                const float rowBase = rowDrift + (rnd.nextFloat() * 2.0f - 1.0f) * 0.35f;
+                const bool scratch = rnd.nextFloat() < 0.04f;
+
+                for (auto& n : noise) n = rnd.nextFloat() * 2.0f - 1.0f;
+
+                // horizontal blur, wrapping around so the tile is seamless
+                float acc = 0.0f;
+                for (int k = -blurR; k <= blurR; ++k) acc += noise[(size_t) ((k + W) % W)];
+                for (int x = 0; x < W; ++x)
+                {
+                    streak[(size_t) x] = acc / (float) (2 * blurR + 1);
+                    acc += noise[(size_t) ((x + blurR + 1) % W)] - noise[(size_t) ((x - blurR + W) % W)];
+                }
+
+                for (int x = 0; x < W; ++x)
+                {
+                    float v = rowBase * 0.55f + streak[(size_t) x] * 9.0f + (rnd.nextFloat() * 2.0f - 1.0f) * 0.18f;
+                    if (scratch) v += 0.55f;
+                    const float a = jlimit (0.0f, 1.0f, std::abs (v) * 0.055f);
+                    const uint8 c = v > 0.0f ? 255 : 0;
+                    bd.setPixelColour (x, y, Colour (c, c, c, a));
+                }
             }
             return img;
         }();
@@ -92,19 +116,40 @@ void PanelBox::paint (Graphics& g)
 {
     using namespace colours;
     auto r = getLocalBounds().toFloat().reduced (0.5f);
-    // a little depth: lighter at the top, a hint of grain, a soft top highlight
-    g.setGradientFill (ColourGradient (Colour (0xff171717), r.getX(), r.getY(), Colour (0xff101010), r.getX(), r.getBottom(), false));
+    // dark brushed metal: base tone, brush strokes, diagonal sheen
+    g.setGradientFill (ColourGradient (Colour (0xff1d1d1e), r.getX(), r.getY(), Colour (0xff121213), r.getX(), r.getBottom(), false));
     g.fillRoundedRectangle (r, 14.0f);
     {
         Graphics::ScopedSaveState s (g);
         Path clip;
         clip.addRoundedRectangle (r, 14.0f);
         g.reduceClipRegion (clip);
-        g.setTiledImageFill (grainTile(), 0, 0, 1.0f);
+
+        g.setFillType (FillType (brushedTile(), AffineTransform::scale (0.5f).translated (r.getX(), r.getY())));
         g.fillRect (r);
-        g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.05f), r.getX(), r.getY(),
+
+        // quieter towards the corners: the base tone covers the strokes
+        ColourGradient fade (Colour (0xff171718).withAlpha (0.0f), r.getCentreX(), r.getCentreY(),
+                             Colour (0xff171718).withAlpha (0.75f), r.getX(), r.getY(), true);
+        fade.addColour (0.55, Colour (0xff171718).withAlpha (0.0f));
+        g.setFillType (FillType (fade).transformed (AffineTransform::scale (1.0f, r.getHeight() / r.getWidth(), r.getCentreX(), r.getCentreY())));
+        g.fillRect (r);
+
+        // wide soft sheen, like light on brushed aluminium
+        ColourGradient sheen (Colours::transparentWhite, r.getX(), r.getY(), Colours::transparentWhite, r.getRight(), r.getBottom(), false);
+        sheen.addColour (0.30, Colours::white.withAlpha (0.000f));
+        sheen.addColour (0.46, Colours::white.withAlpha (0.045f));
+        sheen.addColour (0.62, Colours::white.withAlpha (0.000f));
+        g.setGradientFill (sheen);
+        g.fillRect (r);
+
+        // light edge at the top, shadow at the bottom
+        g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.06f), r.getX(), r.getY(),
                                            Colours::transparentWhite, r.getX(), r.getY() + 18.0f, false));
         g.fillRect (r.withHeight (18.0f));
+        g.setGradientFill (ColourGradient (Colours::transparentBlack, r.getX(), r.getBottom() - 24.0f,
+                                           Colours::black.withAlpha (0.25f), r.getX(), r.getBottom(), false));
+        g.fillRect (r.withTop (r.getBottom() - 24.0f));
     }
     g.setColour (panelBorder);
     g.drawRoundedRectangle (r, 14.0f, 1.0f);
