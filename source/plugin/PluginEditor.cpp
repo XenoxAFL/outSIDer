@@ -180,6 +180,27 @@ MainView::MainView (OutsiderProcessor& p) : proc (p)
     addChildComponent (credits);
     addChildComponent (programs);
     addChildComponent (sidBrowser);
+    // development aid: OUTSIDER_WEB_BACKDROP=1 hides everything that moves or shows a value, so a
+    // screenshot gives the background of the browser version (web/site/backdrop.jpg)
+    if (SystemStats::getEnvironmentVariable ("OUTSIDER_WEB_BACKDROP", {}).isNotEmpty())
+        Timer::callAfterDelay (300, [safe = Component::SafePointer<MainView> (this)]
+        {
+            if (safe == nullptr) return;
+            auto& m = *safe;
+            for (auto* k : { &m.atk, &m.dec, &m.sus, &m.rel, &m.transpose, &m.detune, &m.glide, &m.pwStart, &m.pwSpeed,
+                             &m.pwMin, &m.pwMax, &m.vibDepth, &m.vibSpeed, &m.vibDelay, &m.cutoff, &m.resonance, &m.sweep,
+                             &m.character, &m.fEnvA, &m.fEnvD, &m.fEnvS, &m.fEnvR, &m.fEnvAmt, &m.volume, &m.gain,
+                             &m.arpSpeed, &m.bend })
+                k->slider.setVisible (false);
+            for (auto* c : std::initializer_list<Component*> { m.modeSeg.get(), m.chipSeg.get(), m.tickSeg.get(), m.hrSeg.get(),
+                             &m.legatoSwitch, &m.voiceSel, &m.voiceCap, &m.linkSwitch, &m.filterSwitch, m.pwModeSeg.get(),
+                             m.filterModes.get(), &m.noiseSwitch, &m.focusFrame, &m.hint, &m.hexSwitch, &m.prevPreset,
+                             &m.presetButton, &m.nextPreset, &m.savePreset, &m.programsButton, &m.scope })
+                if (c != nullptr) c->setVisible (false);
+            for (auto& sq : m.sequencers) sq->setVisible (false);
+            m.repaint();
+        });
+
     // development aid: OUTSIDER_SID_DEMO=/path/song.sid opens the .sid browser at start
     if (const auto demo = SystemStats::getEnvironmentVariable ("OUTSIDER_SID_DEMO", {}); demo.isNotEmpty())
         Timer::callAfterDelay (400, [safe = Component::SafePointer<MainView> (this), demo]
