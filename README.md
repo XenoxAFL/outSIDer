@@ -4,6 +4,8 @@
 
 A synthesizer plugin that emulates the Commodore 64 SID chip (6581 and 8580) cycle-exactly, using **reSIDfp**, the same engine that powers VICE and sidplayfp. At its heart is a **tracker-style waveform sequencer** for all three voices, so the classic C64 sounds are just a few clicks away.
 
+**Try it in your browser:** [xenoxafl.github.io/outSIDer](https://xenoxafl.github.io/outSIDer/) – the real engine and all 64 presets, no install.
+
 Formats: **AU** (Logic), **VST3** (Ableton and others), **CLAP**, **Standalone**.
 
 <img width="1382" height="1083" alt="Bildschirmfoto 2026-12-19 um 16 34 15" src="https://github.com/user-attachments/assets/2a7e80bd-544d-41a2-a2ff-23ae95d2d184" />
