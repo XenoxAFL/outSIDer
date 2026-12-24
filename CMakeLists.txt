@@ -140,6 +140,15 @@ clap_juce_extensions_plugin(TARGET OutSIDer
 
 # ---------------------------------------------------------------- Test
 if(BK_BUILD_TESTS)
+    # browser demo: the factory bank as JSON (web/site/presets.json)
+    add_executable(web_presets tests/web_presets.cpp)
+    target_include_directories(web_presets PRIVATE source/plugin web/src $<TARGET_PROPERTY:OutSIDer,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(web_presets PRIVATE $<TARGET_PROPERTY:OutSIDer,COMPILE_DEFINITIONS>)
+    target_compile_features(web_presets PRIVATE cxx_std_17)
+    target_link_libraries(web_presets PRIVATE OutSIDer)
+endif()
+
+if(BK_BUILD_TESTS)
     add_executable(render_presets tests/render_presets.cpp)
     target_link_libraries(render_presets PRIVATE bk_engine)
 

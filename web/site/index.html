@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>outSIDer – play it in your browser</title>
+<meta name="claude:search" content="A playable browser demo of the outSIDer C64 SID synthesizer plug-in. Pick one of 64 factory presets, turn the main knobs and play the cycle-exact 6581 or 8580 emulation with the on-screen keyboard, the computer keyboard or a MIDI keyboard. Dark retro synth panel with C64 colour blocks, oscilloscope and tracker-style step sequencer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#151515;--inset:#0f0f0f;--line:#2a2a2a;--ink:#ececec;--dim:#8c8c8c;--faint:#5a5a5a;--acc:#e8954a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+a{color:var(--acc)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative}
+.label{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:18px 0 0}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{flex:1 1 260px}
+.brand h1{margin:0;font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+.brand h1 b{color:var(--acc);font-weight:700}
+.brand p{margin:4px 0 0;color:var(--dim);font-size:13px;font-weight:600}
+.logo{height:52px;border-radius:8px;border:1px solid #000;box-shadow:0 0 0 1px var(--line)}
+.blocks{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:14px 0 18px}
+.blocks i{height:6px;border-radius:3px}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div class="brand">
+      <h1>out<b>SID</b>er</h1>
+      <p>SID 6581 · 8580 synthesizer – play it right here in your browser</p>
+    </div>
+    <img class="logo" src="logo.png" alt="Particular Sound">
+  </div>
+  <div class="blocks" id="blocks"></div>
+</header>
+
+<style>
+.bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+@media(max-width:820px){.bar{grid-template-columns:minmax(0,1fr)}}
+.presets{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{background:var(--inset);border:1px solid var(--line);border-radius:999px;padding:0 16px;height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.pill:hover{border-color:#3a3a3a}
+.pill.on,.seg button.on{background:#2a2118;border-color:var(--acc);color:var(--acc)}
+select.pill{appearance:none;font:600 15px Montserrat,sans-serif;color:var(--ink);padding-right:34px;background:var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238c8c8c' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
+#preset{flex:1 1 220px;max-width:100%}
+.cat{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--dim);min-width:56px;text-transform:uppercase}
+.scope{background:var(--inset);border:1px solid var(--line);border-radius:999px;height:56px;width:100%;display:block}
+.toggles{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}
+.seg{display:inline-flex;background:var(--inset);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:1px solid transparent;background:none;border-radius:999px;height:36px;padding:0 13px;cursor:pointer;font-weight:600;font-size:13px;color:var(--dim)}
+.tg{display:flex;flex-direction:column;gap:6px}
+</style>
+<section class="wrap bar">
+  <div class="panel">
+    <div class="presets">
+      <button class="pill" id="prev" aria-label="Previous preset">‹</button>
+      <span class="cat" id="cat">Other</span>
+      <select class="pill" id="preset" aria-label="Preset"></select>
+      <button class="pill" id="next" aria-label="Next preset">›</button>
+    </div>
+    <div class="toggles">
+      <div class="tg"><span class="label">Chip</span><div class="seg" id="chip"></div></div>
+      <div class="tg"><span class="label">Play mode</span><div class="seg" id="mode"></div></div>
+      <div class="tg"><span class="label">Player</span><div class="seg" id="speed"></div></div>
+      <div class="tg"><span class="label">Voices</span><div class="seg" id="voices"></div></div>
+    </div>
+  </div>
+  <div class="panel" style="display:flex;flex-direction:column;justify-content:center;gap:10px">
+    <span class="label">Oscilloscope</span>
+    <canvas class="scope" id="scope" width="600" height="56"></canvas>
+    <span id="status" style="color:var(--dim);font-size:13px">Press start, then play.</span>
+  </div>
+</section>
+
+<style>
+.knobs{margin-top:14px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+@media(max-width:820px){.knobs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.knob{display:flex;flex-direction:column;align-items:center;gap:4px;touch-action:none;user-select:none;cursor:ns-resize}
+.knob svg{width:72px;height:72px}
+.knob .v{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.knob:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:12px}
+</style>
+<section class="wrap">
+  <div class="panel knobs" id="knobs"></div>
+</section>
+
+<style>
+.seqs{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:820px){.seqs{grid-template-columns:minmax(0,1fr)}}
+.seq h3{margin:0 0 8px;font-size:13px;letter-spacing:.12em;font-weight:700;color:var(--dim)}
+.seq.sel h3{color:var(--acc)}
+.rows{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:6px 0;font-size:13px;font-variant-numeric:tabular-nums;max-height:236px;overflow:hidden}
+.row{display:grid;grid-template-columns:34px 1fr 52px 22px;gap:6px;padding:2px 12px;color:#bdbdbd}
+.row .n{color:var(--faint)}
+.row.hit{background:#2a2118;color:var(--acc)}
+.off .rows{opacity:.35}
+</style>
+<section class="wrap">
+  <div class="seqs" id="seqs"></div>
+</section>
+
+<style>
+.kbpanel{margin-top:14px}
+.kbhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.kb{position:relative;height:150px;display:flex;user-select:none;touch-action:none}
+.kb .w{flex:1;background:linear-gradient(#f2f2f2,#d9d9d9);border:1px solid #0b0b0b;border-radius:0 0 8px 8px;margin:0 1px}
+.kb .w.down{background:linear-gradient(#f0b27a,var(--acc))}
+.kb .b{position:absolute;top:0;height:62%;background:linear-gradient(#2c2c2c,#0d0d0d);border-radius:0 0 6px 6px;border:1px solid #000;z-index:2}
+.kb .b.down{background:linear-gradient(#a7622a,#6b3a14)}
+.hint{color:var(--dim);font-size:13px}
+@media(max-width:820px){.kbpanel{position:sticky;bottom:0;z-index:5;box-shadow:0 -12px 30px #000;border-radius:16px 16px 0 0}.kb{height:110px}.hint{display:none}}
+</style>
+<section class="wrap">
+  <div class="panel kbpanel">
+    <div class="kbhead">
+      <span class="label">Keyboard</span>
+      <span class="hint">Computer keys A W S E D F T G Y H U J K · octave Z / X</span>
+      <div class="seg" id="oct"></div>
+    </div>
+    <div class="kb" id="kb"></div>
+  </div>
+</section>
+
+<style>
+.start{position:fixed;inset:0;background:rgba(5,5,5,.82);display:grid;place-items:center;z-index:10;padding:16px}
+.start div{max-width:520px;text-align:center}
+.start h2{font-size:34px;line-height:1.1;margin:0 0 10px}
+.start p{color:var(--dim);margin:0 0 22px}
+.go{background:var(--acc);color:#111;border:0;border-radius:999px;height:56px;padding:0 34px;font-weight:700;font-size:17px;cursor:pointer}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+<div class="start" id="start">
+  <div>
+    <h2>Play the C64 SID chip</h2>
+    <p>outSIDer runs the cycle-exact reSIDfp emulation right in this page – 64 presets, no install.</p>
+    <button class="go" id="go">▶ Start outSIDer</button>
+    <p id="err" style="margin-top:16px;color:var(--acc)"></p>
+  </div>
+</div>
+
+<style>
+footer{margin:22px 0 40px}
+.get{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(90deg,#2a2118,#151515);border:1px solid #4a3420}
+.get h2{margin:0;font-size:26px;line-height:1.15}
+.get p{margin:4px 0 0;color:var(--dim)}
+.btn{display:inline-flex;align-items:center;height:48px;padding:0 22px;border-radius:999px;background:var(--acc);color:#111;font-weight:700;text-decoration:none}
+.small{color:var(--faint);font-size:13px;margin-top:14px}
+</style>
+<footer class="wrap">
+  <div class="panel get">
+    <div>
+      <h2>Like it? Get the free plug-in.</h2>
+      <p>AU · VST3 · CLAP · Standalone for macOS, Windows, Linux and Maschine+ – with .sid import, MIDI export, program change list and the full sequencer.</p>
+    </div>
+    <a class="btn" href="https://github.com/XenoxAFL/outSIDer/releases">Download outSIDer</a>
+  </div>
+  <p class="small">Idea and concept by Frank “Xenox” Neumann / <a href="https://www.particular-sound.de">Particular-Sound</a> · built with Claude · free and open source (GPL v3) · SID emulation: reSIDfp. This demo shows the main controls; the plug-in has them all.</p>
+</footer>
+
+<script>
+{
+const WORKLET = `
+class OutSIDer extends AudioWorkletProcessor {
+  constructor(o) {
+    super();
+    const mod = new WebAssembly.Module(o.processorOptions.wasm);
+    const stub = new Proxy({}, { get: () => () => 0 });
+    this.e = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub }).exports;
+    if (this.e._initialize) this.e._initialize();
+    this.e.bk_init(sampleRate);
+    this.scope = new Float32Array(1024); this.sp = 0; this.tick = 0;
+    this.port.onmessage = m => this.msg(m.data);
+    this.port.postMessage({ type: 'ready' });
+  }
+  msg(d) {
+    const e = this.e;
+    if (d.type === 'preset') {
+      d.p.g.forEach((v, i) => e.bk_set_global(i, v));
+      for (let v = 0; v < 3; v++) {
+        d.p.i[v].forEach((x, i) => e.bk_set_inst(v, i, x));
+        const s = d.p.s[v]; e.bk_seq_clear(v);
+        s.steps.forEach((st, k) => { e.bk_seq_step(v, k, st); e.bk_seq_pw(v, k, s.pw[k]); e.bk_seq_cutoff(v, k, s.cut[k]); });
+        e.bk_seq_length(v, s.len); e.bk_seq_loop(v, s.loop);
+      }
+      e.bk_all_off(); e.bk_apply();
+    } else if (d.type === 'g') { e.bk_set_global(d.id, d.v); e.bk_apply(); }
+    else if (d.type === 'i') { e.bk_set_inst(d.voice, d.id, d.v); e.bk_apply(); }
+    else if (d.type === 'on') e.bk_note_on(d.n, 100);
+    else if (d.type === 'off') e.bk_note_off(d.n);
+    else if (d.type === 'bend') e.bk_pitch_bend(d.v);
+    else if (d.type === 'alloff') e.bk_all_off();
+  }
+  process(_, outputs) {
+    const out = outputs[0], n = out[0].length, e = this.e;
+    e.bk_render(n);
+    const src = new Float32Array(e.memory.buffer, e.bk_out(), n);
+    for (let c = 0; c < out.length; c++) out[c].set(src);
+    for (let i = 0; i < n; i++) { this.scope[this.sp] = src[i]; this.sp = (this.sp + 1) & 1023; }
+    if (++this.tick % 12 === 0) {
+      const s = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) s[i] = this.scope[(this.sp + i) & 1023];
+      this.port.postMessage({ type: 'scope', s, steps: [0, 1, 2].map(v => e.bk_step(v)), gates: [0, 1, 2].map(v => e.bk_gate(v)) });
+    }
+    return true;
+  }
+}
+registerProcessor('outsider', OutSIDer);`;
+
+const $ = id => document.getElementById(id);
+const C64 = ['#68372b','#a2534a','#7a4a1e','#b8c76f','#6abf4a','#70a4b2','#3e31a2','#7869c4','#4a3d9a','#8a46ae','#958d55','#9a9a9a','#6c6c6c','#c9d487','#5f9c4a','#b0b0b0'];
+$('blocks').innerHTML = C64.map(c => `<i style="background:${c}"></i>`).join('');
+
+let bank = null, ctx = null, node = null, cur = 0, gi = {}, ii = {}, patch = null, octave = 4;
+const WAVES = { 0: '--', 1: 'TRI', 2: 'SAW', 4: 'PUL', 8: 'NOI', 3: 'T+S', 5: 'T+P', 6: 'S+P', 7: 'TSP' };
+const NAMES = ['C-','C#','D-','D#','E-','F-','F#','G-','G#','A-','A#','B-'];
+const send = m => node && node.port.postMessage(m);
+
+// ---- knobs: [label, scope, field, min, max, format]
+const KNOBS = [
+  ['Cutoff', 'g', 'cutoff', 0, 2047, v => Math.round(v)],
+  ['Resonance', 'g', 'resonance', 0, 15, v => Math.round(v)],
+  ['Attack', 'i', 'attack', 0, 15, v => ['2 ms','8 ms','16 ms','24 ms','38 ms','56 ms','68 ms','80 ms','100 ms','250 ms','500 ms','800 ms','1 s','3 s','5 s','8 s'][Math.round(v)]],
+  ['Decay', 'i', 'decay', 0, 15, v => ['6 ms','24 ms','48 ms','72 ms','114 ms','168 ms','204 ms','240 ms','300 ms','750 ms','1.5 s','2.4 s','3 s','9 s','15 s','24 s'][Math.round(v)]],
+  ['Sustain', 'i', 'sustain', 0, 15, v => Math.round(v)],
+  ['Release', 'i', 'release', 0, 15, v => ['6 ms','24 ms','48 ms','72 ms','114 ms','168 ms','204 ms','240 ms','300 ms','750 ms','1.5 s','2.4 s','3 s','9 s','15 s','24 s'][Math.round(v)]],
+  ['Pulse width', 'i', 'pwStart', 0, 4095, v => (v / 40.95).toFixed(1) + ' %'],
+  ['Volume', 'g', 'volume', 0, 15, v => Math.round(v)],
+];
+const arc = (a0, a1) => { const r = 28, c = 36, p = a => [c + r * Math.sin(a), c - r * Math.cos(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
+$('knobs').innerHTML = KNOBS.map((k, n) => `<div class="knob" tabindex="0" id="k${n}" role="slider" aria-label="${k[0]}"><span class="label">${k[0]}</span>
+<svg viewBox="0 0 72 72"><path d="${arc(-2.36, 2.36)}" stroke="#2c2c2c" stroke-width="6" fill="none" stroke-linecap="round"/><path class="a" stroke="#e8954a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="36" cy="36" r="20" fill="#1d1d1d" stroke="#000"/><line class="p" x1="36" y1="36" x2="36" y2="20" stroke="#ececec" stroke-width="3" stroke-linecap="round"/></svg><span class="v"></span></div>`).join('');
+
+function kval(n) { const k = KNOBS[n]; return k[1] === 'g' ? patch.g[gi[k[2]]] : patch.i[0][ii[k[2]]]; }
+function drawKnob(n) {
+  const k = KNOBS[n], v = kval(n), t = (v - k[3]) / (k[4] - k[3]), a = -2.36 + 4.72 * t, el = $('k' + n);
+  el.querySelector('.a').setAttribute('d', t > 0.004 ? arc(-2.36, a) : '');
+  el.querySelector('.p').setAttribute('transform', `rotate(${a * 57.3} 36 36)`);
+  el.querySelector('.v').textContent = k[5](v);
+  el.setAttribute('aria-valuenow', Math.round(v));
+}
+function setKnob(n, v) {
+  const k = KNOBS[n]; v = Math.max(k[3], Math.min(k[4], v));
+  if (k[4] <= 15) v = Math.round(v);
+  if (k[1] === 'g') { patch.g[gi[k[2]]] = v; send({ type: 'g', id: gi[k[2]], v }); }
+  else { patch.i[0][ii[k[2]]] = v; send({ type: 'i', voice: 0, id: ii[k[2]], v });
+         if (patch.g[gi.linkVoices]) for (const vo of [1, 2]) { patch.i[vo][ii[k[2]]] = v; send({ type: 'i', voice: vo, id: ii[k[2]], v }); } }
+  drawKnob(n);
+}
+KNOBS.forEach((k, n) => {
+  const el = $('k' + n); let y0 = 0, v0 = 0;
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = kval(n); });
+  el.addEventListener('pointermove', e => { if (!el.hasPointerCapture(e.pointerId)) return; const range = k[4] - k[3]; setKnob(n, v0 + (y0 - e.clientY) * range / (e.shiftKey ? 600 : 180)); });
+  el.addEventListener('wheel', e => { e.preventDefault(); const st = k[4] > 15 ? (k[4] + 1) / 64 : 1; setKnob(n, kval(n) + (e.deltaY < 0 ? st : -st)); }, { passive: false });
+  el.addEventListener('dblclick', () => { const o = bank.presets[cur]; setKnob(n, k[1] === 'g' ? o.g[gi[k[2]]] : o.i[0][ii[k[2]]]); });
+  el.addEventListener('keydown', e => { const st = k[4] > 15 ? (k[4] + 1) / 64 : 1; if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setKnob(n, kval(n) + st); e.preventDefault(); } if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setKnob(n, kval(n) - st); e.preventDefault(); } });
+});
+
+// ---- segmented toggles
+function seg(id, items, get, set) {
+  const el = $(id);
+  el.innerHTML = items.map((t, n) => `<button data-n="${n}">${t}</button>`).join('');
+  const show = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', get(+b.dataset.n)));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { set(+b.dataset.n); show(); } });
+  return show;
+}
+const setG = (f, v) => { patch.g[gi[f]] = v; send({ type: 'g', id: gi[f], v }); };
+const setI = (vo, f, v) => { patch.i[vo][ii[f]] = v; send({ type: 'i', voice: vo, id: ii[f], v }); };
+const shows = [
+  seg('chip', ['6581', '8580'], n => (patch.g[gi.is6581] ? 0 : 1) === n, n => setG('is6581', n === 0 ? 1 : 0)),
+  seg('mode', ['Poly', 'Mono', 'Arp'], n => patch.g[gi.mode] === n, n => { setG('mode', n); send({ type: 'alloff' }); }),
+  seg('speed', ['1x', '2x', '3x', '4x'], n => patch.g[gi.tickMul] === n + 1, n => setG('tickMul', n + 1)),
+  seg('voices', ['1', '2', '3'], n => !!patch.i[n][ii.enabled], n => { setI(n, 'enabled', patch.i[n][ii.enabled] ? 0 : 1); drawSeqs(); }),
+  seg('oct', ['−', '+'], () => false, n => { octave = Math.max(1, Math.min(7, octave + (n ? 1 : -1))); $('status').textContent = 'Keyboard octave ' + octave; }),
+];
+
+// ---- sequences
+function drawSeqs() {
+  $('seqs').innerHTML = [0, 1, 2].map(v => {
+    const s = patch.s[v], on = patch.i[v][ii.enabled];
+    const rows = s.steps.map((st, k) => { const w = WAVES[st & 15] ?? '?', abs = st & 128, nt = (st << 16) >> 24;
+      const note = abs ? NAMES[nt % 12] + (Math.floor(nt / 12) - 1) : (nt > 0 ? '+' : '') + nt;
+      return `<div class="row" id="r${v}_${k}"><span class="n">${String(k + 1).padStart(2, '0')}</span><span>${w}${st & 32 ? ' R' : ''}${st & 64 ? ' S' : ''}</span><span>${note}</span><span class="n">${k === s.loop ? 'L' : ''}</span></div>`; }).join('');
+    return `<div class="panel seq ${on ? '' : 'off'} ${v === 0 ? 'sel' : ''}"><h3>VOICE ${v + 1}${on ? '' : ' · OFF'}</h3><div class="rows">${rows}</div></div>`;
+  }).join('');
+}
+
+// ---- presets
+function loadPreset(n) {
+  cur = (n + bank.presets.length) % bank.presets.length;
+  patch = JSON.parse(JSON.stringify(bank.presets[cur]));
+  $('preset').value = cur; $('cat').textContent = patch.cat;
+  send({ type: 'preset', p: patch });
+  KNOBS.forEach((_, k) => drawKnob(k)); shows.forEach(f => f()); drawSeqs();
+}
+$('prev').onclick = () => loadPreset(cur - 1);
+$('next').onclick = () => loadPreset(cur + 1);
+$('preset').onchange = e => { loadPreset(+e.target.value); e.target.blur(); };   // keys play again right away
+
+// ---- keyboard
+const KEYS = 'awsedftgyhujk', held = new Map();
+function noteOn(n, src) { if (held.has(src)) return; held.set(src, n); send({ type: 'on', n }); mark(n, true); }
+function noteOff(src) { const n = held.get(src); if (n === undefined) return; held.delete(src); send({ type: 'off', n }); mark(n, false); }
+function buildKb() {
+  const whites = [], blacks = [], nW = window.innerWidth < 640 ? 14 : 22, base = 12 * octave;
+  let w = 0;
+  for (let n = base; w < nW; n++) {
+    const pc = n % 12, black = [1, 3, 6, 8, 10].includes(pc);
+    if (black) blacks.push(`<div class="b" data-n="${n}" style="left:calc(${w} * 100% / ${nW} - 100% / ${nW} * .3);width:calc(100% / ${nW} * .6)"></div>`);
+    else { whites.push(`<div class="w" data-n="${n}"></div>`); w++; }
+  }
+  $('kb').innerHTML = whites.join('') + blacks.join('');
+}
+function mark(n, on) { const k = $('kb').querySelector(`[data-n="${n}"]`); if (k) k.classList.toggle('down', on); }
+$('kb').addEventListener('pointerdown', e => { const k = e.target.closest('[data-n]'); if (!k) return; $('kb').setPointerCapture(e.pointerId); noteOn(+k.dataset.n, 'p' + e.pointerId); });
+$('kb').addEventListener('pointermove', e => { if (!held.has('p' + e.pointerId)) return; const k = document.elementFromPoint(e.clientX, e.clientY)?.closest('#kb [data-n]'); if (k && +k.dataset.n !== held.get('p' + e.pointerId)) { noteOff('p' + e.pointerId); noteOn(+k.dataset.n, 'p' + e.pointerId); } });
+for (const t of ['pointerup', 'pointercancel']) $('kb').addEventListener(t, e => noteOff('p' + e.pointerId));
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /SELECT|INPUT/.test(e.target.tagName)) return;
+  const i = KEYS.indexOf(e.key.toLowerCase());
+  if (i >= 0) noteOn(12 * octave + i, 'k' + e.key.toLowerCase());
+  if (e.key === 'z' || e.key === 'x') { octave = Math.max(1, Math.min(7, octave + (e.key === 'x' ? 1 : -1))); buildKb(); $('status').textContent = 'Keyboard octave ' + octave; }
+});
+addEventListener('keyup', e => noteOff('k' + e.key.toLowerCase()));
+addEventListener('blur', () => { [...held.keys()].forEach(noteOff); send({ type: 'alloff' }); });
+addEventListener('resize', buildKb);
+buildKb();
+
+// ---- MIDI input
+function midi() {
+  if (!navigator.requestMIDIAccess) return;
+  navigator.requestMIDIAccess().then(acc => {
+    const hook = i => i.onmidimessage = m => { const [s, a, b] = m.data, t = s & 0xf0;
+      if (t === 0x90 && b > 0) noteOn(a, 'm' + a); else if (t === 0x80 || (t === 0x90 && b === 0)) noteOff('m' + a);
+      else if (t === 0xe0) send({ type: 'bend', v: (b << 7) | a }); };
+    acc.inputs.forEach(hook); acc.onstatechange = () => acc.inputs.forEach(hook);
+    if (acc.inputs.size) $('status').textContent = 'MIDI keyboard connected.';
+  }).catch(() => {});   // MIDI may be blocked where the page is embedded: the on-screen and computer keys still work
+}
+
+// ---- oscilloscope and step highlight
+const sc = $('scope'), g2 = sc.getContext('2d');
+function scope(s, steps, gates) {
+  const w = sc.width = sc.clientWidth * devicePixelRatio, h = sc.height = sc.clientHeight * devicePixelRatio;
+  g2.clearRect(0, 0, w, h); g2.strokeStyle = '#e8954a'; g2.lineWidth = 2 * devicePixelRatio; g2.beginPath();
+  let st = 0; for (let i = 1; i < 500; i++) if (s[i - 1] < 0 && s[i] >= 0) { st = i; break; }
+  for (let i = 0; i < 512; i++) { const x = w * 0.06 + (w * 0.88) * i / 511, y = h / 2 - Math.max(-1, Math.min(1, s[st + i] * 2.2)) * h * 0.4; i ? g2.lineTo(x, y) : g2.moveTo(x, y); }
+  g2.stroke();
+  for (let v = 0; v < 3; v++) { document.querySelectorAll(`#seqs .seq:nth-child(${v + 1}) .row.hit`).forEach(r => r.classList.remove('hit')); if (gates[v]) $(`r${v}_${steps[v]}`)?.classList.add('hit'); }
+}
+
+// ---- start
+async function boot() {
+  try {
+    $('go').disabled = true; $('go').textContent = 'Loading…';
+    const [wasm, b] = await Promise.all([fetch('outsider.wasm').then(r => r.arrayBuffer()), fetch('presets.json').then(r => r.json())]);
+    bank = b; bank.global.forEach((n, i) => gi[n] = i); bank.inst.forEach((n, i) => ii[n] = i);
+    $('preset').innerHTML = bank.presets.map((p, n) => `<option value="${n}">${p.name.replace(/[&<>"]/g, '')}</option>`).join('');
+    ctx = new AudioContext({ latencyHint: 'interactive' });
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+    node = new AudioWorkletNode(ctx, 'outsider', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
+    node.port.onmessage = m => { if (m.data.type === 'ready') { loadPreset(0); $('start').remove(); $('status').textContent = 'Ready – play the keyboard below.'; midi(); }
+                                 if (m.data.type === 'scope') scope(m.data.s, m.data.steps, m.data.gates); };
+    node.onprocessorerror = () => { $('err').textContent = 'This browser could not start the SID emulation.'; $('go').disabled = false; $('go').textContent = '▶ Try again'; };
+    node.connect(ctx.destination);
+    await ctx.resume();
+  } catch (e) { $('err').textContent = 'Could not start audio here: ' + e.message; $('go').disabled = false; $('go').textContent = '▶ Try again'; }
+}
+$('go').onclick = boot;
+}
+</script>
+</body>
+</html>
