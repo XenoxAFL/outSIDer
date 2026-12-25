@@ -7,6 +7,10 @@
 
 - Panels in dark brushed metal (done on main, not released yet)
 - Collect and fix bugs reported by testers
+- Optional, only if a bug fix release comes anyway (no hurry): font Barlow Semi Condensed instead of
+  Montserrat and no screws on the panels (screws on the logo frame stay), like eCLIPse and the
+  Spectrum Analyzer. Orange, the arc knobs and the C64 strip stay: they are outSIDer's own look.
+  Decided by Frank on 25 Dec 2026 after a preview (copper red + LED ring knobs were too much here).
 - Before tagging: new screenshots in the README (docs/screenshot.png) and in the manual (docs/manual/shots), version number in CMake and RELEASE_NOTES.md
 
 Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, typed values in units, sequencer scrollbar and calm touchpad scrolling, host tempo sync, pulse/filter tables, GoatTracker/SID-Wizard instrument import.
