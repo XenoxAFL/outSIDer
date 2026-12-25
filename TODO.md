@@ -11,6 +11,12 @@
   Montserrat and no screws on the panels (screws on the logo frame stay), like eCLIPse and the
   Spectrum Analyzer. Orange, the arc knobs and the C64 strip stay: they are outSIDer's own look.
   Decided by Frank on 25 Dec 2026 after a preview (copper red + LED ring knobs were too much here).
+
+## Idea to discuss with Frank (not planned yet)
+
+- **Settings gear** with a few small settings, for example GUI size (scaling) and a switch for an
+  optional **C64-style GUI** (some users asked for an even more C64-like look). Talk it over with
+  Frank before building anything; keep the design rule above (calm GUI, no new crowded panels).
 - Before tagging: new screenshots in the README (docs/screenshot.png) and in the manual (docs/manual/shots), version number in CMake and RELEASE_NOTES.md
 
 Done in 0.6.0: HR Long for factory drums, HR "2 Frames", Shift fine adjustment, typed values in units, sequencer scrollbar and calm touchpad scrolling, host tempo sync, pulse/filter tables, GoatTracker/SID-Wizard instrument import.
